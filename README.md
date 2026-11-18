@@ -1,2 +1,53 @@
-# movie-kiosk-dfa
-CS3110 Movie Ticketing Kiosk DFA
+# Movie Ticketing Kiosk DFA
+CS3110 group project: a movie ticketing kiosk modeled as a Deterministic Finite Automaton (DFA) in Python.
+
+## Team & File Ownership
+| Role | Member | Files |
+|---|---|---|
+| A: DFA Core + Integration | Chris | `dfa.py`, `errors.py`, `kiosk.py` |
+| B: Movies, Seats + CLI | [Group Member 1] | `movies.py`, `cli.py`, `main.py` |
+| C: Payments + Error Recovery | [Group Member 2] | `payment.py` |
+| Everyone | | `tests.py` (your own scenarios) |
+
+**Rule:** Only edit your own files. If you need a change in someone else's file, ask the owner.
+
+## DFA Design (5-Tuple)
+- **Q** = { Idle, Movie_Selected, Seats_Chosen, Payment_Processed, Ticket_Dispensed, Error_Detected }
+- **Σ** = { movie_selected, seats_chosen, payment_made, seats_unavailable, payment_failed, error_resolved, ticket_dispensed, transaction_complete }
+- **q₀** = Idle
+- **F** = { Idle, Ticket_Dispensed }
+
+## Transition Table (δ)
+| Current State | Input | Next State |
+|---|---|---|
+| Idle | movie_selected | Movie_Selected |
+| Movie_Selected | seats_chosen | Seats_Chosen |
+| Seats_Chosen | payment_made | Payment_Processed |
+| Seats_Chosen | seats_unavailable | Error_Detected |
+| Seats_Chosen | payment_failed | Error_Detected |
+| Error_Detected | error_resolved | Seats_Chosen |
+| Payment_Processed | ticket_dispensed | Ticket_Dispensed |
+| Ticket_Dispensed | transaction_complete | Idle |
+| Any state | any other input | Same state (input ignored) |
+
+## Design Decisions
+1. **Total δ:** Any undefined (state, input) pair loops back to the same state. The kiosk ignores invalid actions instead of crashing or getting stuck in a trap state.
+2. **`transaction_complete` added to Σ:** Replaces the spec's "-" transition, since a DFA can't change state without reading an input.
+3. **Seat errors:** `error_resolved` returns to Seats_Chosen as the spec says. The code re-asks for seats after a seat error.
+4. **No cancel option:** Not required, so we left it out to keep things simple.
+
+## Module Contract (who produces which DFA input)
+| Input Symbol | Produced when | Owner |
+|---|---|---|
+| movie_selected | User picks a movie | B |
+| seats_chosen | `SeatMap.reserve()` succeeds | B |
+| seats_unavailable | `SeatMap.reserve()` raises `SeatUnavailableError` | B |
+| payment_made | `PaymentProcessor.process()` succeeds | C |
+| payment_failed | `PaymentProcessor.process()` raises `PaymentFailedError` | C |
+| error_resolved | User picks a recovery option | A + C |
+| ticket_dispensed | Ticket and change are printed | A + C |
+| transaction_complete | Transaction finishes, kiosk resets | A |
+
+## Notes
+- Store all money as **integer cents** (e.g. $12.50 = `1250`) to avoid float rounding errors.
+- Custom exceptions live in `errors.py`. Import them from there.
