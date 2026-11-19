@@ -51,3 +51,26 @@ CS3110 group project: a movie ticketing kiosk modeled as a Deterministic Finite 
 ## Notes
 - Store all money as **integer cents** (e.g. $12.50 = `1250`) to avoid float rounding errors.
 - Custom exceptions live in `errors.py`. Import them from there.
+
+
+## Setup (one time)
+1. Install Git and Python (python.org, check **"Add python.exe to PATH"**)
+2. Set your Git identity:
+   `git config --global user.name "Your Name"`
+   `git config --global user.email "your-github-email"`
+3. Clone the repo: `git clone https://github.com/cklam48/movie-kiosk-dfa.git`
+4. Open the folder in VS Code: `cd movie-kiosk-dfa` then `code .`
+
+## How to Run
+- Run the kiosk: `py main.py`
+- Run all tests: `py -m unittest tests -v`
+- Test the DFA alone: `py dfa.py`
+
+> **Windows note:** If `python` opens the Microsoft Store, use `py` instead.
+
+## Git Workflow
+1. `git pull`: **always do this first**
+2. Edit your files
+3. `git add <your files>`
+4. `git commit -m "what you changed"`
+5. `git push`
