@@ -15,6 +15,7 @@ from errors import (InvalidInputError, InvalidTransitionError,
                     PaymentFailedError, SeatUnavailableError)
 from movies import Movie, SeatMap, load_movies
 from payment import PaymentMethod
+from kiosk import Kiosk
 
 
 # ---------------------------------------------------------------------------
@@ -195,6 +196,91 @@ class TestPayment(unittest.TestCase):
         """With failure_rate=1.0, card payment always raises PaymentFailedError."""
         self.skipTest("TODO")
 
+
+# ---------------------------------------------------------------------------
+# Person A: Kiosk integration tests (fake CLI + fake payment processor)
+# ---------------------------------------------------------------------------
+class FakeCLI:
+    """Stands in for KioskCLI: returns scripted answers and records DFA states."""
+
+    def __init__(self, seat_answers, method_answers, recovery_answers=()):
+        self.seat_answers = list(seat_answers)          # e.g. [["A1", "A2"]]
+        self.method_answers = list(method_answers)      # e.g. [PaymentMethod.CARD]
+        self.recovery_answers = list(recovery_answers)  # e.g. ["retry_payment"]
+        self.states = []
+        self.tickets = []
+
+    def show_welcome(self): pass
+    def show_message(self, text): pass
+    def show_state(self, state): self.states.append(state)
+    def prompt_choice(self, prompt, options): return 0
+    def prompt_movie(self, movies): return movies[0]
+    def prompt_seats(self, seat_map): return self.seat_answers.pop(0)
+    def prompt_payment_method(self): return self.method_answers.pop(0)
+    def prompt_amount(self, amount_due): return amount_due
+    def prompt_recovery(self, error): return self.recovery_answers.pop(0)
+    def show_ticket(self, ticket): self.tickets.append(ticket)
+
+
+class FakeProcessor:
+    """Stands in for PaymentProcessor: fails the first `fail_times` payments, then succeeds."""
+
+    def __init__(self, fail_times=0):
+        self.fail_times = fail_times
+
+    def process(self, method, amount_due, amount_given=None):
+        if self.fail_times > 0:
+            self.fail_times -= 1
+            raise PaymentFailedError("Card declined")
+        return 0
+
+
+class TestKiosk(unittest.TestCase):
+    """Tests for kiosk.py: full transactions driven through the real DFA."""
+
+    def make_kiosk(self, cli, processor):
+        movies = [Movie("Test Movie", "7:00 PM", 1000)]
+        return Kiosk(movies, cli, processor)
+
+    def test_happy_path(self):
+        """Card purchase of 2 seats ends in Idle with one ticket for $20.00."""
+        cli = FakeCLI([["A1", "A2"]], [PaymentMethod.CARD])
+        kiosk = self.make_kiosk(cli, FakeProcessor())
+        kiosk.run_transaction()
+        self.assertEqual(kiosk.dfa.current_state, State.IDLE)
+        self.assertEqual(cli.states, [State.MOVIE_SELECTED, State.SEATS_CHOSEN,
+                                      State.PAYMENT_PROCESSED, State.TICKET_DISPENSED,
+                                      State.IDLE])
+        self.assertEqual(cli.tickets[0].total_cents, 2000)
+
+    def test_payment_failed_then_retry(self):
+        """A declined card goes to Error_Detected, then a retry succeeds."""
+        cli = FakeCLI([["A1"]], [PaymentMethod.CARD, PaymentMethod.CARD], ["retry_payment"])
+        kiosk = self.make_kiosk(cli, FakeProcessor(fail_times=1))
+        kiosk.run_transaction()
+        self.assertIn(State.ERROR_DETECTED, cli.states)
+        self.assertEqual(kiosk.dfa.current_state, State.IDLE)
+        self.assertEqual(len(cli.tickets), 1)
+
+    def test_seat_taken_then_repick(self):
+        """A taken seat goes to Error_Detected; new seats are booked, the taken one is not double-booked."""
+        cli = FakeCLI([["A1"], ["B1"]], [PaymentMethod.CARD], ["repick_seats"])
+        kiosk = self.make_kiosk(cli, FakeProcessor())
+        kiosk.movies[0].seat_map.reserve([(0, 0)])     # someone already has A1
+        kiosk.run_transaction()
+        self.assertIn(State.ERROR_DETECTED, cli.states)
+        self.assertEqual(cli.tickets[0].seats, ["B1"])
+        self.assertEqual(kiosk.dfa.current_state, State.IDLE)
+
+    def test_payment_failed_then_repick_releases_old_seats(self):
+        """Choosing new seats after a failed payment frees the old ones."""
+        cli = FakeCLI([["A1"], ["C3"]], [PaymentMethod.CARD, PaymentMethod.CARD], ["repick_seats"])
+        kiosk = self.make_kiosk(cli, FakeProcessor(fail_times=1))
+        kiosk.run_transaction()
+        seat_map = kiosk.movies[0].seat_map
+        self.assertTrue(seat_map.is_available((0, 0)))    # A1 released
+        self.assertFalse(seat_map.is_available((2, 2)))   # C3 booked
+        self.assertEqual(cli.tickets[0].seats, ["C3"])
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
