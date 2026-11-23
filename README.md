@@ -5,7 +5,7 @@ CS3110 group project: a movie ticketing kiosk modeled as a Deterministic Finite 
 | Role | Member | Files |
 |---|---|---|
 | A: DFA Core + Integration | Chris | `dfa.py`, `errors.py`, `kiosk.py` |
-| B: Movies, Seats + CLI | [Group Member 1] | `movies.py`, `cli.py`, `main.py` |
+| B: Movies, Seats + CLI | Ryan Simpson | `movies.py`, `cli.py`, `main.py` |
 | C: Payments + Error Recovery | [Group Member 2] | `payment.py` |
 | Everyone | | `tests.py` (your own scenarios) |
 
@@ -33,14 +33,14 @@ CS3110 group project: a movie ticketing kiosk modeled as a Deterministic Finite 
 ## Design Decisions
 1. **Total δ:** Any undefined (state, input) pair loops back to the same state. The kiosk ignores invalid actions instead of crashing or getting stuck in a trap state.
 2. **`transaction_complete` added to Σ:** Replaces the spec's "-" transition, since a DFA can't change state without reading an input.
-3. **Seat errors:** `error_resolved` returns to Seats_Chosen as the spec says. The code re-asks for seats after a seat error.
+3. **Seats are chosen, then checked:** `seats_chosen` is sent as soon as the user enters seats, and availability is checked after. This way a taken seat is detected in Seats_Chosen, where `seats_unavailable` leads to Error_Detected. After `error_resolved`, the kiosk is back in Seats_Chosen and asks for new seats.
 4. **No cancel option:** Not required, so we left it out to keep things simple.
 
 ## Module Contract (who produces which DFA input)
 | Input Symbol | Produced when | Owner |
 |---|---|---|
 | movie_selected | User picks a movie | B |
-| seats_chosen | `SeatMap.reserve()` succeeds | B |
+| seats_chosen | User enters seats (availability is checked next) | B |
 | seats_unavailable | `SeatMap.reserve()` raises `SeatUnavailableError` | B |
 | payment_made | `PaymentProcessor.process()` succeeds | C |
 | payment_failed | `PaymentProcessor.process()` raises `PaymentFailedError` | C |
@@ -48,10 +48,12 @@ CS3110 group project: a movie ticketing kiosk modeled as a Deterministic Finite 
 | ticket_dispensed | Ticket and change are printed | A + C |
 | transaction_complete | Transaction finishes, kiosk resets | A |
 
+All transitions are sent through `Kiosk.send()` in `kiosk.py`.
+
 ## Notes
 - Store all money as **integer cents** (e.g. $12.50 = `1250`) to avoid float rounding errors.
 - Custom exceptions live in `errors.py`. Import them from there.
-
+- `format_money(cents)` in `movies.py` turns cents into `$10.50`. Reuse it instead of writing another one.
 
 ## Setup (one time)
 1. Install Git and Python (python.org, check **"Add python.exe to PATH"**)
