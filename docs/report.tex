@@ -1,0 +1,381 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+% The preceding line is only needed to identify funding in the first footnote. If that is unneeded, please comment it out.
+%Template version as of 6/27/2024
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{url}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+% Input symbols, typeset as words in math
+\newcommand{\sym}[1]{\mathit{#1}}
+\newcommand{\repo}{\url{https://github.com/cklam48/movie-kiosk-dfa}}
+
+\begin{document}
+
+\title{A Minimal Six-State Moore Automaton for a Movie Ticketing Kiosk with Seat-Conflict and Payment-Failure Recovery}
+
+\author{\IEEEauthorblockN{Chris Lam}
+\IEEEauthorblockA{\textit{Dept. of Computer Science} \\
+\textit{Cal Poly Pomona}\\
+Pomona, CA, USA \\
+ChrisKLam93@gmail.com}
+\and
+\IEEEauthorblockN{Ryan Simpson}
+\IEEEauthorblockA{\textit{Dept. of Computer Science} \\
+\textit{Cal Poly Pomona}\\
+Pomona, CA, USA \\
+1143rms@gmail.com}
+\and
+\IEEEauthorblockN{Jairon Caicedo}
+\IEEEauthorblockA{\textit{Dept. of Computer Science} \\
+\textit{Cal Poly Pomona}\\
+Pomona, CA, USA \\
+jairo.caicedo14@gmail.com}
+}
+
+\maketitle
+
+\begin{abstract}
+We model a self-service movie ticketing kiosk as a deterministic finite automaton with six states and an eight-symbol input alphabet, and implement it in Python. A customer selects a movie, chooses seats, and pays by cash, card, or e-wallet; the kiosk prints a ticket and returns change as bills and coins. Two failures are modeled explicitly, an already-booked seat and a declined or insufficient payment, and both lead to one error state with a single recovery edge back to seat selection. The transition table given in the assignment defines only 8 of the 48 state and symbol pairs and contains one step with no input symbol. We make the transition function total with 40 self-loops and give the unlabeled step its own symbol. The machine is stored as data, a JSON file and an eight-row CSV table, which the simulator loads and checks at start-up. The table-filling algorithm marks all 15 pairs of states as distinguishable within three rounds, so the automaton is already minimal at six states. The implementation passes all 29 strings in our test table, which together exercise all 48 transitions, as well as 26 unit and integration tests and seven scripted end-to-end kiosk sessions. A mutation test shows that the strings detect all 40 single-cell changes to the listed transitions and 214 of all 240 possible single-cell changes. Every table in this report can be regenerated from the public repository with two commands.\footnote{\repo}
+\end{abstract}
+
+\begin{IEEEkeywords}
+deterministic finite automaton, DFA minimization, formal verification, Moore machine, table-filling algorithm
+\end{IEEEkeywords}
+
+\section{Introduction}
+A ticketing kiosk is a sequence of steps in which only some events make sense at each point. A ticket must never be printed before payment succeeds, a payment must never be taken before seats are held, and a failure must leave the kiosk somewhere the customer can recover from. These are statements about the order of events, which is exactly what a finite automaton describes. Writing the kiosk as a deterministic finite automaton (DFA) makes every legal ordering explicit, makes every illegal one land in a defined state, and lets us check the implementation against the model one transition at a time.
+
+We built a command-line kiosk in which a customer chooses one of four showings, picks seats on a grid, and pays by cash, card, or e-wallet. Cards and e-wallets are declined at random, cash can be short, and seats can already be taken by an earlier customer. Every step of the kiosk is a transition of a six-state DFA that is loaded from data files at start-up. Our contributions are:
+\begin{itemize}
+\item A six-state Moore automaton for the kiosk, written as a formal tuple with a complete $6 \times 8$ transition table and an output function (Section~\ref{sec:model}).
+\item Two corrections to the assignment's specification: the transition function is made total, and the unlabeled step from Ticket\_Dispensed to Idle receives an input symbol so that the machine has no $\varepsilon$-moves.
+\item A proof of minimality by the table-filling algorithm, with a shortest distinguishing suffix for each of the 15 pairs of states.
+\item A Python implementation that keeps the machine in \texttt{model/} as data, and a reproducible evaluation: 29 test strings covering every cell of $\delta$, a mutation test of those strings, 26 unit and integration tests, and 7 end-to-end kiosk sessions (Section~\ref{sec:results}).
+\end{itemize}
+
+\section{Background}
+\subsection{Deterministic Finite Automata}
+A DFA is a 5-tuple $M = (Q, \Sigma, \delta, q_0, F)$ with a finite set of states $Q$, a finite input alphabet $\Sigma$, a transition function $\delta : Q \times \Sigma \to Q$, a start state $q_0 \in Q$, and accepting states $F \subseteq Q$~\cite{b1}. Because $\delta$ is a function on all of $Q \times \Sigma$, it is total: every state has exactly one next state for every symbol. The extended function $\delta^*$ applies $\delta$ symbol by symbol, and $M$ accepts $w$ when $\delta^*(q_0, w) \in F$; the set of accepted strings is the language $L(M)$~\cite{b2}.
+
+\subsection{DFA versus NFA}
+A nondeterministic automaton (NFA) may have several next states for one symbol, or none, and may change state on the empty string $\varepsilon$ without reading input. Every NFA has an equivalent DFA, obtained by the subset construction over $\varepsilon$-closures~\cite{b3}. The assignment's table contains one step marked ``$-$'' with no symbol; as written, that step is an $\varepsilon$-move, which a DFA does not allow.
+
+\subsection{Minimization and the Myhill--Nerode Theorem}
+Two states $p$ and $q$ are equivalent when no suffix $w$ separates them, that is, when $\delta^*(p, w) \in F \iff \delta^*(q, w) \in F$ for every $w \in \Sigma^*$. By the Myhill--Nerode theorem~\cite{b4}, the minimal DFA for a language has one state per equivalence class. The table-filling algorithm finds those classes by marking a pair as distinguishable when exactly one state is accepting, then repeatedly marking any pair that some symbol sends to an already marked pair; pairs left unmarked are merged~\cite{b2}. Hopcroft's algorithm reaches the same result in $O(n \log n)$ time~\cite{b5}.
+
+\subsection{Moore and Mealy Machines}
+A finite-state machine with output attaches outputs either to states, a Moore machine~\cite{b6}, or to transitions, a Mealy machine~\cite{b7}. A Moore machine adds an output alphabet $\Gamma$ and an output function $\lambda : Q \to \Gamma$, so the output depends only on the current state.
+
+\section{The Formal Model}\label{sec:model}
+\subsection{The Tuple}
+The kiosk is the Moore machine $M = (Q, \Sigma, \Gamma, \delta, \lambda, q_0, F)$. We keep the accepting set $F$ from the assignment alongside the output components, so $M$ is both a DFA over $\Sigma$ and a Moore machine. The states, each with its meaning, are
+\begin{align*}
+Q = \{\,&q_0 \text{ (Idle: awaiting a customer)},\\
+&q_1 \text{ (Movie\_Selected: awaiting seats)},\\
+&q_2 \text{ (Seats\_Chosen: awaiting payment)},\\
+&q_3 \text{ (Payment\_Processed: printing ticket)},\\
+&q_4 \text{ (Ticket\_Dispensed: sale finished)},\\
+&q_5 \text{ (Error\_Detected: showing recovery)}\,\}.
+\end{align*}
+The alphabet is $\Sigma = \{\sym{ms}, \sym{sc}, \sym{pm}, \sym{su}, \sym{pf}, \sym{er}, \sym{td}, \sym{tc}\}$, with the full names and the event that produces each symbol listed in Table~\ref{tab:sigma}. The start state is $q_0$ and the accepting states are $F = \{q_0, q_4\}$, the two points at which no transaction is half done: $q_0$ before a sale and $q_4$ after one. Because $q_0 \in F$, the empty string is accepted, $\varepsilon \in L(M)$. The output components are given in Section~\ref{sec:moore}.
+
+\begin{table}[htbp]
+\caption{Input Alphabet $\Sigma$}
+\begin{center}
+\begin{tabular}{|c|l|l|}
+\hline
+\textbf{Code} & \textbf{Symbol} & \textbf{Produced when} \\
+\hline
+$\sym{ms}$ & movie\_selected & Customer picks a showing \\
+$\sym{sc}$ & seats\_chosen & Customer submits seats \\
+$\sym{pm}$ & payment\_made & Payment succeeds \\
+$\sym{su}$ & seats\_unavailable & A submitted seat is taken \\
+$\sym{pf}$ & payment\_failed & Declined, or cash short \\
+$\sym{er}$ & error\_resolved & Customer picks a recovery \\
+$\sym{td}$ & ticket\_dispensed & Ticket has been printed \\
+$\sym{tc}$ & transaction\_complete & Kiosk resets for next sale \\
+\hline
+\end{tabular}
+\label{tab:sigma}
+\end{center}
+\end{table}
+
+\subsection{The Transition Function}
+Table~\ref{tab:delta} gives $\delta$ in full: one row per state, one column per symbol, and all 48 cells filled. The eight cells in bold are the transitions listed in the assignment and in \texttt{model/transitions.csv}. Every other cell is a self-loop,
+\begin{equation}
+\delta(q, a) = q \quad \text{for the 40 pairs } (q, a) \text{ not in bold.}\label{eq:selfloop}
+\end{equation}
+We chose self-loops over an error or trap state for unlisted pairs. A trap state $q_t$ with $\delta(q_t, a) = q_t$ for every $a \in \Sigma$ can never be left, so one stray event, such as a late payment confirmation, would lock the kiosk until a restart. With \eqref{eq:selfloop}, an event that makes no sense in the current state is ignored and the transaction continues.
+
+Two cells differ from the assignment. The step from Ticket\_Dispensed back to Idle was marked ``$-$''. We added the symbol $\sym{tc}$ and set $\delta(q_4, \sym{tc}) = q_0$, which removes the only $\varepsilon$-move. Had we kept the $\varepsilon$-move, the $\varepsilon$-closure of $q_4$ would be $\{q_4, q_0\}$, and the subset construction would replace $q_4$ by that set; a new symbol is simpler and also tells the controller when the reset happens.
+
+\begin{table*}[htbp]
+\caption{Complete Transition Function $\delta$ (Bold: Listed Transitions; Others: Self-Loops)}
+\begin{center}
+\begin{tabular}{|l|c|c|c|c|c|c|c|c|}
+\hline
+\textbf{State} & $\sym{ms}$ & $\sym{sc}$ & $\sym{pm}$ & $\sym{su}$ & $\sym{pf}$ & $\sym{er}$ & $\sym{td}$ & $\sym{tc}$ \\
+\hline
+$\rightarrow\ast\, q_0$ (Idle) & $\mathbf{q_1}$ & $q_0$ & $q_0$ & $q_0$ & $q_0$ & $q_0$ & $q_0$ & $q_0$ \\
+$q_1$ (Movie\_Selected) & $q_1$ & $\mathbf{q_2}$ & $q_1$ & $q_1$ & $q_1$ & $q_1$ & $q_1$ & $q_1$ \\
+$q_2$ (Seats\_Chosen) & $q_2$ & $q_2$ & $\mathbf{q_3}$ & $\mathbf{q_5}$ & $\mathbf{q_5}$ & $q_2$ & $q_2$ & $q_2$ \\
+$q_3$ (Payment\_Processed) & $q_3$ & $q_3$ & $q_3$ & $q_3$ & $q_3$ & $q_3$ & $\mathbf{q_4}$ & $q_3$ \\
+$\ast\, q_4$ (Ticket\_Dispensed) & $q_4$ & $q_4$ & $q_4$ & $q_4$ & $q_4$ & $q_4$ & $q_4$ & $\mathbf{q_0}$ \\
+$q_5$ (Error\_Detected) & $q_5$ & $q_5$ & $q_5$ & $q_5$ & $q_5$ & $\mathbf{q_2}$ & $q_5$ & $q_5$ \\
+\hline
+\end{tabular}
+
+\vspace{2pt}
+{\footnotesize $\rightarrow$ start state; $\ast$ accepting state. 6 states $\times$ 8 symbols $=$ 48 cells: 8 listed transitions and 40 self-loops, no empty cells.}
+\label{tab:delta}
+\end{center}
+\end{table*}
+
+\begin{figure*}[htbp]
+\centerline{\includegraphics[width=0.9\textwidth]{state_diagram.pdf}}
+\caption{State diagram of $M$, generated from \texttt{model/transitions.csv} by \texttt{docs/make\_diagram.py}. Double circles are the accepting states $q_0$ and $q_4$. Symbols that share an edge are separated by commas; each state has exactly 8 outgoing transitions, 48 in total, self-loops included.}
+\label{fig:diagram}
+\end{figure*}
+
+\subsection{State Diagram}
+Fig.~\ref{fig:diagram} draws the same function. It is generated from the model file rather than drawn by hand, so it agrees with Table~\ref{tab:delta} cell for cell: each state has one edge or edge label for each of the 8 symbols, and the labels sum to $6 \times 8 = 48$ transitions.
+
+\subsection{Determinism}
+$M$ is a DFA and not an NFA: each of the 48 pairs $(q, a)$ has exactly one next state, there are no $\varepsilon$-moves once $\sym{tc}$ is added, and there is one start state. The implementation enforces the first property: the loader rejects a model file that lists the same pair twice. No subset construction was needed.
+
+\subsection{Where the Error Edges Are}
+The error symbols $\sym{su}$ and $\sym{pf}$ leave only $q_2$, so we checked every state for an error it should catch. In $q_0$ and $q_4$ no transaction is open, so there is no seat or payment to fail, and $\delta(q_0, \sym{su}) = q_0$, $\delta(q_4, \sym{pf}) = q_4$. In $q_1$ the seats have not been submitted yet; a seat name that does not exist is rejected by the interface before any symbol is produced, and availability is checked once, when the seats arrive, which is in $q_2$. Both checks therefore happen in $q_2$, giving $\delta(q_2, \sym{su}) = \delta(q_2, \sym{pf}) = q_5$. In $q_3$ the payment has already been taken, and a failure after that would be a refund, which is outside the model, so $\delta(q_3, \sym{pf}) = q_3$. In $q_5$ a second error is absorbed, $\delta(q_5, \sym{su}) = q_5$, but $q_5$ is not a trap state, because $\delta(q_5, \sym{er}) = q_2$.
+
+One error state is enough. A seat error and a payment error both resume at $q_2$, so separate states $q_{5}^{\mathit{seat}}$ and $q_{5}^{\mathit{pay}}$ would have identical rows in Table~\ref{tab:delta} and the same acceptance. No suffix could separate them, so by the Myhill--Nerode theorem they are equivalent, and table filling would merge them back into $q_5$.
+
+\subsection{Why Seats and Money Are Not States}
+A DFA has finitely many states, so it cannot count without limit. The theater with five rows of eight seats has $2^{40}$ booking patterns, and the cash a customer inserts has no fixed upper bound. Encoding either in $Q$ would make the state set enormous or unbounded. Instead the seat map and the money live outside the automaton and reach it only through symbols: a booking either succeeds, giving $\sym{sc}$ followed by a payment attempt, or fails, giving $\sym{su}$; a payment either covers the total, giving $\sym{pm}$, or does not, giving $\sym{pf}$.
+
+\subsection{Minimization}
+All six states are reachable from $q_0$ along the main path, so no state is removed for reachability. Table~\ref{tab:min} reports the table-filling run. Round 0 marks the 8 pairs in which exactly one state is in $F$. Rounds 1 to 3 mark the remaining 7 pairs, and round 4 marks nothing. All 15 pairs are marked, so no two states are equivalent: $M$ has 6 states before minimization and 6 after, and is already minimal. The last column gives, for every pair, the shortest suffix after which exactly one of the two states accepts; for example, after $\sym{sc}\,\sym{pm}\,\sym{td}$ the state $q_1$ reaches $q_4 \in F$ while $q_5$ stays in $q_5 \notin F$.
+
+\begin{table}[htbp]
+\caption{Table-Filling Run: Round in Which Each Pair Is Marked}
+\begin{center}
+\begin{tabular}{|c|c|l|}
+\hline
+\textbf{Pair} & \textbf{Round} & \textbf{Shortest distinguishing suffix} \\
+\hline
+$(q_0, q_1)$ & 0 & $\varepsilon$ \\
+$(q_0, q_2)$ & 0 & $\varepsilon$ \\
+$(q_0, q_3)$ & 0 & $\varepsilon$ \\
+$(q_0, q_5)$ & 0 & $\varepsilon$ \\
+$(q_1, q_4)$ & 0 & $\varepsilon$ \\
+$(q_2, q_4)$ & 0 & $\varepsilon$ \\
+$(q_3, q_4)$ & 0 & $\varepsilon$ \\
+$(q_4, q_5)$ & 0 & $\varepsilon$ \\
+$(q_0, q_4)$ & 1 & $\sym{ms}$ \\
+$(q_1, q_3)$ & 1 & $\sym{td}$ \\
+$(q_2, q_3)$ & 1 & $\sym{td}$ \\
+$(q_3, q_5)$ & 1 & $\sym{td}$ \\
+$(q_1, q_2)$ & 2 & $\sym{pm}\,\sym{td}$ \\
+$(q_2, q_5)$ & 2 & $\sym{pm}\,\sym{td}$ \\
+$(q_1, q_5)$ & 3 & $\sym{sc}\,\sym{pm}\,\sym{td}$ \\
+\hline
+\end{tabular}
+
+\vspace{2pt}
+{\footnotesize 15 pairs marked, 0 equivalent; 6 states before and after.}
+\label{tab:min}
+\end{center}
+\end{table}
+
+\subsection{Output Function}\label{sec:moore}
+The kiosk has outputs, so we model it as a Moore machine. Each screen is shown when the kiosk enters a state and stays while it waits there for the next symbol, so the output belongs to the state. The output alphabet is $\Gamma = \{\mathit{welcome}, \mathit{seatMap}, \mathit{payMenu}, \mathit{ticket}, \mathit{goodbye}, \mathit{recovery}\}$ and
+\begin{align*}
+&\lambda(q_0) = \mathit{welcome}, && \lambda(q_1) = \mathit{seatMap},\\
+&\lambda(q_2) = \mathit{payMenu}, && \lambda(q_3) = \mathit{ticket},\\
+&\lambda(q_4) = \mathit{goodbye}, && \lambda(q_5) = \mathit{recovery}.
+\end{align*}
+Here $\mathit{ticket}$ is the printed ticket and the change in bills and coins, and $\mathit{recovery}$ is the error message with its options. A Mealy machine would attach the ticket to the edge $q_3 \xrightarrow{\sym{td}} q_4$ instead. We chose Moore because the ticket is printed while the kiosk is in $q_3$, and $\sym{td}$ is the signal that printing has finished.
+
+\section{Implementation}\label{sec:impl}
+The kiosk is written in Python~3 using only the standard library, and was tested on Python~3.13 and 3.14. The implementation is available at \repo~\cite{b8}.
+
+The machine is data, not code. \texttt{model/dfa.json} lists $Q$, $\Sigma$, $q_0$, and $F$, and \texttt{model/transitions.csv} holds the eight bold cells of Table~\ref{tab:delta}, one row each, in the same order. At start-up \texttt{src/dfa.py} reads both files into a dictionary that maps each pair $(q, a)$ to $\delta(q, a)$. It checks that the states and symbols in the files match the \texttt{State} and \texttt{InputSymbol} enumerations used by the code, and it rejects any pair listed twice. The self-loop rule \eqref{eq:selfloop} is one line: the dictionary lookup returns the current state when a pair is not listed. A marker can therefore compare the CSV file with Table~\ref{tab:delta} row by row.
+
+The rest of the kiosk produces symbols. \texttt{movies.py} keeps each showing's seat map and books seats all or nothing; \texttt{payment.py} processes cash, card, and e-wallet payments in integer cents, declines cards and e-wallets with probability 0.2, and breaks change into bills and coins; \texttt{cli.py} handles every prompt and re-asks on malformed input. \texttt{kiosk.py} calls these modules and passes the matching symbol to the automaton through a single method, \texttt{send()}, which prints the new state after every transition.
+
+The implementation departs from the model in four places. First, a symbol outside $\Sigma$ raises an exception instead of being ignored, because $\delta$ is not defined on it. Second, the kiosk only ever sends symbols that cause a listed transition, apart from $\sym{sc}$ in $q_2$, so 39 of the 40 self-loops are never taken by the kiosk; six test strings exercise them directly. Third, after a seat error the kiosk shows the seat map again in $q_2$ before the payment menu, so in that case the output in $q_2$ is $\mathit{seatMap}$ rather than $\lambda(q_2)$. Fourth, keyboard errors such as a seat named Z9 never become symbols; the interface rejects them below the level of the alphabet.
+
+\section{Results}\label{sec:results}
+\subsection{Test Table}
+Table~\ref{tab:tests} lists the 29 test strings in \texttt{tests/cases.txt} with the expected and actual final state and verdict. It was produced by \texttt{py tests/run\_tests.py}, whose output is saved in \texttt{results/test\_results.txt}. The strings include the empty string, both one-symbol cases, every error edge and the recovery edge, six almost-valid strings that differ from an accepted string by one missing or misplaced symbol (cases 16--21), one sweep per state through every symbol that state ignores (cases 22--27), and two strings with symbols outside $\Sigma$. Together they use all 48 cells of Table~\ref{tab:delta}: the 8 listed transitions and all 40 self-loops. All 29 pass. The same command runs 26 unit and integration tests of the individual modules, which also pass.
+
+\begin{table*}[htbp]
+\caption{DFA Test Strings, Expected and Actual Results}
+\begin{center}
+\begin{tabular}{|r|l|l|l|c|l|}
+\hline
+\textbf{\#} & \textbf{Input} & \textbf{Expected} & \textbf{Actual} & \textbf{Pass} & \textbf{What it tests} \\
+\hline
+1 & $\varepsilon$ & $q_0$, accept & $q_0$, accept & \checkmark & Empty string; $\varepsilon \in L(M)$ since $q_0 \in F$ \\
+2 & $\sym{ms}$ & $q_1$, reject & $q_1$, reject & \checkmark & One symbol; shortest rejected string \\
+3 & $\sym{tc}$ & $q_0$, accept & $q_0$, accept & \checkmark & One-symbol self-loop on $q_0$; shortest non-empty accepted string \\
+4 & $\sym{ms}\,\sym{sc}$ & $q_2$, reject & $q_2$, reject & \checkmark & Seats chosen, no payment yet \\
+5 & $\sym{ms}\,\sym{sc}\,\sym{pm}$ & $q_3$, reject & $q_3$, reject & \checkmark & Paid, ticket not dispensed \\
+6 & $\sym{ms}\,\sym{sc}\,\sym{pm}\,\sym{td}$ & $q_4$, accept & $q_4$, accept & \checkmark & Shortest string ending in $q_4$ \\
+7 & $\sym{ms}\,\sym{sc}\,\sym{pm}\,\sym{td}\,\sym{tc}$ & $q_0$, accept & $q_0$, accept & \checkmark & One complete purchase \\
+8 & $(\sym{ms}\,\sym{sc}\,\sym{pm}\,\sym{td}\,\sym{tc})^2$ & $q_0$, accept & $q_0$, accept & \checkmark & Two purchases back to back \\
+9 & $\sym{ms}\,\sym{sc}\,\sym{su}$ & $q_5$, reject & $q_5$, reject & \checkmark & Error edge: seat already taken \\
+10 & $\sym{ms}\,\sym{sc}\,\sym{pf}$ & $q_5$, reject & $q_5$, reject & \checkmark & Error edge: payment declined or short \\
+11 & $\sym{ms}\,\sym{sc}\,\sym{su}\,\sym{er}$ & $q_2$, reject & $q_2$, reject & \checkmark & Recovery edge after a seat error \\
+12 & $\sym{ms}\,\sym{sc}\,\sym{pf}\,\sym{er}\,\sym{pm}\,\sym{td}\,\sym{tc}$ & $q_0$, accept & $q_0$, accept & \checkmark & Payment fails, retry succeeds \\
+13 & $\sym{ms}\,\sym{sc}\,\sym{su}\,\sym{er}\,\sym{sc}\,\sym{pm}\,\sym{td}$ & $q_4$, accept & $q_4$, accept & \checkmark & Seat error, new seats (self-loop), purchase \\
+14 & $\sym{ms}\,\sym{sc}\,(\sym{pf}\,\sym{er})^2\,\sym{pm}\,\sym{td}\,\sym{tc}$ & $q_0$, accept & $q_0$, accept & \checkmark & Two payment failures in a row \\
+15 & $\sym{ms}\,\sym{sc}\,\sym{su}\,\sym{er}\,\sym{pf}\,\sym{er}\,\sym{pm}\,\sym{td}\,\sym{tc}$ & $q_0$, accept & $q_0$, accept & \checkmark & Seat error, then payment error \\
+16 & $\sym{ms}\,\sym{sc}\,\sym{pf}\,\sym{pm}\,\sym{td}\,\sym{tc}$ & $q_5$, reject & $q_5$, reject & \checkmark & Case 12 without $\sym{er}$: payment ignored in $q_5$ \\
+17 & $\sym{ms}\,\sym{sc}\,\sym{pm}\,\sym{tc}$ & $q_3$, reject & $q_3$, reject & \checkmark & Case 7 without $\sym{td}$ \\
+18 & $\sym{ms}\,\sym{pm}\,\sym{td}\,\sym{tc}$ & $q_1$, reject & $q_1$, reject & \checkmark & Case 7 without $\sym{sc}$ \\
+19 & $\sym{sc}\,\sym{pm}\,\sym{td}\,\sym{tc}$ & $q_0$, accept & $q_0$, accept & \checkmark & Case 7 without $\sym{ms}$: all self-loops on $q_0$ \\
+20 & $\sym{ms}\,\sym{sc}\,\sym{pm}\,\sym{su}$ & $q_3$, reject & $q_3$, reject & \checkmark & Seat error after payment is ignored \\
+21 & $\sym{ms}\,\sym{sc}\,\sym{pm}\,\sym{td}\,\sym{pf}$ & $q_4$, accept & $q_4$, accept & \checkmark & Payment failure after dispensing is ignored \\
+22 & $\sym{sc}\,\sym{pm}\,\sym{su}\,\sym{pf}\,\sym{er}\,\sym{td}\,\sym{tc}$ & $q_0$, accept & $q_0$, accept & \checkmark & All 7 self-loops on $q_0$ \\
+23 & $\sym{ms}\,\sym{ms}\,\sym{pm}\,\sym{su}\,\sym{pf}\,\sym{er}\,\sym{td}\,\sym{tc}$ & $q_1$, reject & $q_1$, reject & \checkmark & All 7 self-loops on $q_1$ \\
+24 & $\sym{ms}\,\sym{sc}\,\sym{ms}\,\sym{sc}\,\sym{er}\,\sym{td}\,\sym{tc}$ & $q_2$, reject & $q_2$, reject & \checkmark & All 5 self-loops on $q_2$ \\
+25 & $\sym{ms}\,\sym{sc}\,\sym{pm}\,\sym{ms}\,\sym{sc}\,\sym{pm}\,\sym{su}\,\sym{pf}\,\sym{er}\,\sym{tc}$ & $q_3$, reject & $q_3$, reject & \checkmark & All 7 self-loops on $q_3$ \\
+26 & $\sym{ms}\,\sym{sc}\,\sym{pm}\,\sym{td}\,\sym{ms}\,\sym{sc}\,\sym{pm}\,\sym{su}\,\sym{pf}\,\sym{er}\,\sym{td}$ & $q_4$, accept & $q_4$, accept & \checkmark & All 7 self-loops on $q_4$ \\
+27 & $\sym{ms}\,\sym{sc}\,\sym{su}\,\sym{ms}\,\sym{sc}\,\sym{pm}\,\sym{su}\,\sym{pf}\,\sym{td}\,\sym{tc}$ & $q_5$, reject & $q_5$, reject & \checkmark & All 7 self-loops on $q_5$ \\
+28 & $\mathit{cancel}$ & error & error & \checkmark & Symbol not in $\Sigma$ is refused \\
+29 & $\sym{ms}\,\mathit{refund}$ & error & error & \checkmark & Valid prefix, then a symbol not in $\Sigma$ \\
+\hline
+\end{tabular}
+
+\vspace{2pt}
+{\footnotesize Produced by \texttt{py tests/run\_tests.py}: 29 of 29 pass, and all 48 cells of $\delta$ are exercised. Exponents abbreviate repetition, e.g. $(\sym{pf}\,\sym{er})^2 = \sym{pf}\,\sym{er}\,\sym{pf}\,\sym{er}$; the test file lists every symbol in full.}
+\label{tab:tests}
+\end{center}
+\end{table*}
+
+\subsection{Worked Traces}
+The three traces below follow the configurations of $M$ from $q_0$ to the end of the input. Each is the symbol sequence that the kiosk actually sent in one of the recorded sessions of Table~\ref{tab:sessions}.
+
+\noindent Normal purchase (session 1):
+\begin{equation*}
+q_0 \xrightarrow{\sym{ms}} q_1 \xrightarrow{\sym{sc}} q_2 \xrightarrow{\sym{pm}} q_3 \xrightarrow{\sym{td}} q_4 \xrightarrow{\sym{tc}} q_0 \quad \text{ACCEPT}
+\end{equation*}
+\noindent Card declined, then retry (session 4):
+\begin{equation*}
+\begin{split}
+q_0 &\xrightarrow{\sym{ms}} q_1 \xrightarrow{\sym{sc}} q_2 \xrightarrow{\sym{pf}} q_5 \xrightarrow{\sym{er}} q_2\\
+&\xrightarrow{\sym{pm}} q_3 \xrightarrow{\sym{td}} q_4 \xrightarrow{\sym{tc}} q_0 \quad \text{ACCEPT}
+\end{split}
+\end{equation*}
+\noindent Seat taken by an earlier customer, then new seats (session 6, second customer):
+\begin{equation*}
+\begin{split}
+q_0 &\xrightarrow{\sym{ms}} q_1 \xrightarrow{\sym{sc}} q_2 \xrightarrow{\sym{su}} q_5 \xrightarrow{\sym{er}} q_2 \xrightarrow{\sym{sc}} q_2\\
+&\xrightarrow{\sym{pm}} q_3 \xrightarrow{\sym{td}} q_4 \xrightarrow{\sym{tc}} q_0 \quad \text{ACCEPT}
+\end{split}
+\end{equation*}
+The third trace is the kiosk's special case: the error comes from the environment, not from the customer, and the step $q_2 \xrightarrow{\sym{sc}} q_2$ is the one self-loop the kiosk uses. For contrast, case 16 shows a rejected string: $q_0 \xrightarrow{\sym{ms}} q_1 \xrightarrow{\sym{sc}} q_2 \xrightarrow{\sym{pf}} q_5 \xrightarrow{\sym{pm}} q_5 \xrightarrow{\sym{td}} q_5 \xrightarrow{\sym{tc}} q_5$, REJECT, because a payment cannot be made until the error is resolved.
+
+\subsection{End-to-End Kiosk Sessions}
+Table~\ref{tab:sessions} summarizes seven sessions in which a script types a customer's answers into the real kiosk. Card and e-wallet declines, which are random in normal use, are fixed by the script (0.1 declines, 0.9 approves) so that every session is reproducible. The full screens are saved in \texttt{results/scenarios/} by \texttt{py tests/run\_scenarios.py}. In every session the sequence of printed states matches $\delta$, the final state is $q_0$, and seats are neither double-booked nor lost: after the repick in session 5, the released seat A1 shows as open again.
+
+\begin{table}[htbp]
+\caption{End-to-End Kiosk Sessions}
+\begin{center}
+\begin{tabular}{|c|l|l|}
+\hline
+\textbf{\#} & \textbf{Session} & \textbf{Outcome} \\
+\hline
+1 & Card, 2 seats & \$21.00 charged \\
+2 & Cash \$30 for \$25.00 & Change 1 $\times$ \$5 \\
+3 & Cash \$10 for \$14.00, retry \$20 & Short by \$4.00; change \$6.00 \\
+4 & Card declined, retry & $q_5$, then sale \\
+5 & Card declined, repick seats & A1 released, A2 sold \\
+6 & Seat B2 already sold & $q_5$, B3 sold instead \\
+7 & 13 malformed entries, then cash & Each re-asked; change \$4.50 \\
+\hline
+\end{tabular}
+\label{tab:sessions}
+\end{center}
+\end{table}
+
+\subsection{Malformed Input}
+Session 7 entered 13 malformed values at every kind of prompt before valid ones. Table~\ref{tab:malformed} shows representative inputs and the kiosk's response. None of them produced a symbol or changed the state.
+
+\begin{table}[htbp]
+\caption{Malformed Inputs and the Kiosk's Response}
+\begin{center}
+\begin{tabular}{|l|l|l|}
+\hline
+\textbf{Prompt} & \textbf{Input} & \textbf{Response} \\
+\hline
+Menu & 5, x, 0 & Please enter a number from 1 to $n$ \\
+Seats & Z9, a9 & Seat does not exist in this theater \\
+Seats & A1, A1 & Same seat entered more than once \\
+Seats & (blank) & Please enter at least one seat \\
+Cash & abc & Please enter an amount like 20 \\
+Cash & $-5$, 0 & Please enter an amount greater than \$0 \\
+Cash & 10.555 & Please use at most 2 decimal places \\
+\hline
+\end{tabular}
+\label{tab:malformed}
+\end{center}
+\end{table}
+
+\subsection{Mutation Test of the Test Strings}
+To check that the strings would notice a wrong model, \texttt{py tests/mutate.py} builds every machine that differs from $M$ in one cell, redirecting each of the 48 cells to each of the 5 other states, and runs the 29 strings on each. Table~\ref{tab:mutation} gives the result, saved in \texttt{results/mutation.txt}. Every change to a listed transition is detected. The 26 surviving mutants all change a self-loop cell inside a sweep string, where a later symbol leads the wrong machine back to the expected final state; Section~VI discusses why.
+
+\begin{table}[htbp]
+\caption{Mutation Test: One-Cell Changes to $\delta$}
+\begin{center}
+\begin{tabular}{|l|c|c|c|}
+\hline
+\textbf{Cells changed} & \textbf{Mutants} & \textbf{Detected} & \textbf{Rate} \\
+\hline
+Listed (8 cells) & 40 & 40 & 100\% \\
+Self-loops (40 cells) & 200 & 174 & 87.0\% \\
+\hline
+All 48 cells & 240 & 214 & 89.2\% \\
+\hline
+\end{tabular}
+\label{tab:mutation}
+\end{center}
+\end{table}
+
+\subsection{Defects Found During Integration}
+No test in the final suite fails, but end-to-end runs found three problems that unit tests had not. First, before the payment module was finished, the kiosk crashed when printing the ticket, because the ticket's text method was still a stub; no unit test printed a ticket. Second, cash change was shown twice and never broken into bills and coins, although a function to do so existed and was tested; the kiosk now uses it. Third, after a seat error the recovery menu has a single option, and a tester typed a seat name at it instead of ``1''. The kiosk handled it correctly by re-asking, but the menu is still confusing.
+
+\section{Discussion}
+The test table shows that the implementation accepts exactly the strings the model accepts on every case we chose, including both boundaries of the language, $\varepsilon$ and the one-symbol strings, every error and recovery edge, and every cell of $\delta$. Because the transition table is loaded from the same CSV file that Table~\ref{tab:delta} is built from, a change to the model reaches the code without any rewriting, and the mutation test shows that a wrong listed transition is always caught.
+
+The 26 surviving mutants are the main weakness we found. Each test string checks only the state it ends in, not the states it passes through, so a wrong self-loop goes unnoticed when a later symbol happens to repair it. For example, if $\delta(q_0, \sym{sc})$ were $q_2$ instead of $q_0$, case 22 would go $q_0 \xrightarrow{\sym{sc}} q_2 \xrightarrow{\sym{pm}} q_3$ and still end in $q_0$ after $\sym{td}\,\sym{tc}$. Checking the full trace of each string, or adding one string per cell that ends right after that cell, would detect all 240 mutants.
+
+The results also show what acceptance means for this machine. Case 19, $\sym{sc}\,\sym{pm}\,\sym{td}\,\sym{tc}$, is accepted although no movie was chosen, because every symbol is a self-loop on $q_0$ and $q_0 \in F$. Membership in $L(M)$ therefore means that the kiosk ends in a stable state, not that a ticket was sold. A language of completed sales would need $F = \{q_4\}$ or a counter of sales, and the latter is not finite-state.
+
+Several inputs cannot be handled. There is no cancel symbol, so a customer who walks away leaves the kiosk in $q_1$, $q_2$, or $q_5$ until the program is stopped. A failure after payment, such as a printer jam in $q_3$, or a refund, has no symbol. Seats are booked all or nothing, so a request in which one of several seats is taken is refused as a whole. The model also abstracts away the seat map, the amounts of money, the movie chosen, timeouts, and other kiosks booking the same showing at the same time; all of these exist only outside the automaton, as Section~\ref{sec:model} explains.
+
+\section{Conclusion}
+We modeled a movie ticketing kiosk as a six-state Moore automaton over an eight-symbol alphabet, completed the assignment's 8 listed transitions to a total function of 48 with 40 self-loops and one new symbol, and showed by table filling that all 15 pairs of states are distinguishable, so the machine is minimal. The Python implementation loads the machine from a CSV file and passes all 29 test strings, which use every one of the 48 cells, as well as 26 unit and integration tests and 7 scripted kiosk sessions. A mutation test of the strings detects all 40 changes to listed transitions and 214 of 240 one-cell changes overall, and every result can be regenerated from the repository.
+
+\section*{Use of Generative AI}
+The team designed the automaton and wrote the original modules: Chris Lam the automaton, controller, and error classes; Ryan Simpson the movies, seats, and command-line interface; and Jairon Caicedo the payment module. Anthropic's Claude, an AI assistant, was used to review the payment module before it was merged, to restructure the repository into the required layout, to write the model loader, the test runner, and the scenario, minimization, mutation, and diagram scripts, and to draft this report from the team's earlier draft. All code it produced is covered by the tests in Section~\ref{sec:results}, and the team reviewed the final report before submission.
+
+\begin{thebibliography}{00}
+\bibitem{b1} P. Linz, An Introduction to Formal Languages and Automata, 6th ed. Burlington, MA: Jones \& Bartlett Learning, 2017.
+\bibitem{b2} J. E. Hopcroft, R. Motwani, and J. D. Ullman, Introduction to Automata Theory, Languages, and Computation, 3rd ed. Boston, MA: Pearson, 2007.
+\bibitem{b3} M. Sipser, Introduction to the Theory of Computation, 3rd ed. Boston, MA: Cengage Learning, 2013.
+\bibitem{b4} A. Nerode, ``Linear automaton transformations,'' Proc. Amer. Math. Soc., vol. 9, no. 4, pp. 541--544, 1958.
+\bibitem{b5} J. Hopcroft, ``An $n \log n$ algorithm for minimizing states in a finite automaton,'' in Theory of Machines and Computations, Z. Kohavi and A. Paz, Eds. New York: Academic Press, 1971, pp. 189--196.
+\bibitem{b6} E. F. Moore, ``Gedanken-experiments on sequential machines,'' in Automata Studies, C. E. Shannon and J. McCarthy, Eds. Princeton, NJ: Princeton Univ. Press, 1956, pp. 129--153.
+\bibitem{b7} G. H. Mealy, ``A method for synthesizing sequential circuits,'' Bell Syst. Tech. J., vol. 34, no. 5, pp. 1045--1079, Sep. 1955.
+\bibitem{b8} C. Lam, R. Simpson, and J. Caicedo, ``movie-kiosk-dfa,'' 2026, GitHub repository. [Online]. Available: \repo
+\end{thebibliography}
+
+\end{document}
