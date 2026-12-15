@@ -7,6 +7,7 @@ Regenerates every file in results/:   py tests/run_scenarios.py
    results/scenarios/<name>.txt
 2. Runs tests/run_tests.py and saves its output to results/test_results.txt
 3. Runs tests/minimize.py and saves its output to results/minimization.txt
+4. Runs tests/mutate.py and saves its output to results/mutation.txt
 
 Card and e-wallet declines are random in the real kiosk (20%). Here each
 scenario lists the "dice rolls" to use instead: a roll below 0.2 declines the
@@ -93,12 +94,13 @@ def main_runner():
         "$ py tests/run_tests.py\n" + tests.stdout + tests.stderr, encoding="utf-8")
     print("wrote results/test_results.txt")
 
-    minimize = subprocess.run([sys.executable, str(ROOT / "tests" / "minimize.py")],
-                              capture_output=True, text=True, encoding="utf-8",
-                              env={**os.environ, "PYTHONIOENCODING": "utf-8"})
-    (ROOT / "results" / "minimization.txt").write_text(
-        "$ py tests/minimize.py\n" + minimize.stdout + minimize.stderr, encoding="utf-8")
-    print("wrote results/minimization.txt")
+    for script, out in (("minimize.py", "minimization.txt"), ("mutate.py", "mutation.txt")):
+        run = subprocess.run([sys.executable, str(ROOT / "tests" / script)],
+                             capture_output=True, text=True, encoding="utf-8",
+                             env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+        (ROOT / "results" / out).write_text(
+            f"$ py tests/{script}\n" + run.stdout + run.stderr, encoding="utf-8")
+        print(f"wrote results/{out}")
 
     print("tests passed" if tests.returncode == 0 else "TESTS FAILED, see results/test_results.txt")
 

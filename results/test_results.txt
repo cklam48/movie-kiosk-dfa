@@ -106,33 +106,49 @@ Part 1: DFA cases from tests/cases.txt
      actual:   Ticket_Dispensed, accept
      pass:     PASS
      tests:    Payment failure after dispensing is ignored
-#22  input:    movie_selected movie_selected
+#22  input:    seats_chosen payment_made seats_unavailable payment_failed error_resolved ticket_dispensed transaction_complete
+     expected: Idle, accept
+     actual:   Idle, accept
+     pass:     PASS
+     tests:    All 7 self-loops on Idle
+#23  input:    movie_selected movie_selected payment_made seats_unavailable payment_failed error_resolved ticket_dispensed transaction_complete
      expected: Movie_Selected, reject
      actual:   Movie_Selected, reject
      pass:     PASS
-     tests:    Repeated symbol is a self-loop
-#23  input:    movie_selected seats_chosen error_resolved
+     tests:    All 7 self-loops on Movie_Selected
+#24  input:    movie_selected seats_chosen movie_selected seats_chosen error_resolved ticket_dispensed transaction_complete
      expected: Seats_Chosen, reject
      actual:   Seats_Chosen, reject
      pass:     PASS
-     tests:    error_resolved with no error is ignored
-#24  input:    movie_selected seats_chosen seats_unavailable seats_unavailable
+     tests:    All 5 self-loops on Seats_Chosen
+#25  input:    movie_selected seats_chosen payment_made movie_selected seats_chosen payment_made seats_unavailable payment_failed error_resolved transaction_complete
+     expected: Payment_Processed, reject
+     actual:   Payment_Processed, reject
+     pass:     PASS
+     tests:    All 7 self-loops on Payment_Processed
+#26  input:    movie_selected seats_chosen payment_made ticket_dispensed movie_selected seats_chosen payment_made seats_unavailable payment_failed error_resolved ticket_dispensed
+     expected: Ticket_Dispensed, accept
+     actual:   Ticket_Dispensed, accept
+     pass:     PASS
+     tests:    All 7 self-loops on Ticket_Dispensed
+#27  input:    movie_selected seats_chosen seats_unavailable movie_selected seats_chosen payment_made seats_unavailable payment_failed ticket_dispensed transaction_complete
      expected: Error_Detected, reject
      actual:   Error_Detected, reject
      pass:     PASS
-     tests:    Second error while already in error state
-#25  input:    cancel
+     tests:    All 7 self-loops on Error_Detected
+#28  input:    cancel
      expected: -, error
      actual:   -, error
      pass:     PASS
      tests:    Symbol not in Σ is refused
-#26  input:    movie_selected refund
+#29  input:    movie_selected refund
      expected: -, error
      actual:   -, error
      pass:     PASS
      tests:    Valid prefix, then a symbol not in Σ
 ----------------------------------------------------------------------
-26/26 cases passed
+Cells of δ exercised: 48/48 (8/8 listed transitions, 40/40 self-loops)
+29/29 cases passed
 
 Part 2: unit and integration tests (tests/test_kiosk.py)
 ----------------------------------------------------------------------
@@ -190,7 +206,7 @@ test_reserve_taken_seat_raises (test_kiosk.TestSeats.test_reserve_taken_seat_rai
 Reserving a taken seat raises SeatUnavailableError and books nothing ... ok
 
 ----------------------------------------------------------------------
-Ran 26 tests in 0.006s
+Ran 26 tests in 0.005s
 
 OK
 
