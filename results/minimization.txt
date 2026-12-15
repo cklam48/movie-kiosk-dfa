@@ -1,0 +1,32 @@
+$ py tests/minimize.py
+Complete transition table (every cell; * = listed in model/transitions.csv)
+  Idle: movie_selected->Movie_Selected*, seats_chosen->Idle, payment_made->Idle, seats_unavailable->Idle, payment_failed->Idle, error_resolved->Idle, ticket_dispensed->Idle, transaction_complete->Idle
+  Movie_Selected: movie_selected->Movie_Selected, seats_chosen->Seats_Chosen*, payment_made->Movie_Selected, seats_unavailable->Movie_Selected, payment_failed->Movie_Selected, error_resolved->Movie_Selected, ticket_dispensed->Movie_Selected, transaction_complete->Movie_Selected
+  Seats_Chosen: movie_selected->Seats_Chosen, seats_chosen->Seats_Chosen, payment_made->Payment_Processed*, seats_unavailable->Error_Detected*, payment_failed->Error_Detected*, error_resolved->Seats_Chosen, ticket_dispensed->Seats_Chosen, transaction_complete->Seats_Chosen
+  Payment_Processed: movie_selected->Payment_Processed, seats_chosen->Payment_Processed, payment_made->Payment_Processed, seats_unavailable->Payment_Processed, payment_failed->Payment_Processed, error_resolved->Payment_Processed, ticket_dispensed->Ticket_Dispensed*, transaction_complete->Payment_Processed
+  Ticket_Dispensed: movie_selected->Ticket_Dispensed, seats_chosen->Ticket_Dispensed, payment_made->Ticket_Dispensed, seats_unavailable->Ticket_Dispensed, payment_failed->Ticket_Dispensed, error_resolved->Ticket_Dispensed, ticket_dispensed->Ticket_Dispensed, transaction_complete->Idle*
+  Error_Detected: movie_selected->Error_Detected, seats_chosen->Error_Detected, payment_made->Error_Detected, seats_unavailable->Error_Detected, payment_failed->Error_Detected, error_resolved->Seats_Chosen*, ticket_dispensed->Error_Detected, transaction_complete->Error_Detected
+Cells: 6 x 8 = 48 (8 listed, 40 self-loops), none empty
+
+Reachable states: 6 of 6; unreachable: none
+
+Table filling (round 0 = one state accepting, the other not)
+  (Idle, Movie_Selected): marked in round 0; distinguishing suffix: ε
+  (Idle, Seats_Chosen): marked in round 0; distinguishing suffix: ε
+  (Idle, Payment_Processed): marked in round 0; distinguishing suffix: ε
+  (Idle, Ticket_Dispensed): marked in round 1; distinguishing suffix: movie_selected
+  (Idle, Error_Detected): marked in round 0; distinguishing suffix: ε
+  (Movie_Selected, Seats_Chosen): marked in round 2; distinguishing suffix: payment_made ticket_dispensed
+  (Movie_Selected, Payment_Processed): marked in round 1; distinguishing suffix: ticket_dispensed
+  (Movie_Selected, Ticket_Dispensed): marked in round 0; distinguishing suffix: ε
+  (Movie_Selected, Error_Detected): marked in round 3; distinguishing suffix: seats_chosen payment_made ticket_dispensed
+  (Seats_Chosen, Payment_Processed): marked in round 1; distinguishing suffix: ticket_dispensed
+  (Seats_Chosen, Ticket_Dispensed): marked in round 0; distinguishing suffix: ε
+  (Seats_Chosen, Error_Detected): marked in round 2; distinguishing suffix: payment_made ticket_dispensed
+  (Payment_Processed, Ticket_Dispensed): marked in round 0; distinguishing suffix: ε
+  (Payment_Processed, Error_Detected): marked in round 1; distinguishing suffix: ticket_dispensed
+  (Ticket_Dispensed, Error_Detected): marked in round 0; distinguishing suffix: ε
+
+Pairs: 15; marked: 15; indistinguishable: 0
+Rounds until no new marks: 3 (round 4 marked nothing)
+States before: 6; after: 6. The DFA is already minimal.
