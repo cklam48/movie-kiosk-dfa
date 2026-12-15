@@ -169,7 +169,7 @@ class Kiosk:
         return choice
 
     def dispense_ticket(self):
-        """Build and show the Ticket, then finish the transaction."""
+        """Build and show the Ticket and the change in bills/coins, then finish the transaction."""
         ticket = Ticket(
             movie=self.movie,
             seats=self.seat_labels,
@@ -177,7 +177,14 @@ class Kiosk:
             method=self.method,
             change_cents=self.change_cents,
         )
-        self.cli.show_ticket(ticket)
+
+        # Break the change into bills and coins (only cash payments have change)
+        change_breakdown = {}
+        if self.change_cents > 0:
+            amount_paid = ticket.total_cents + self.change_cents
+            change_breakdown = self.processor.calculate_change(ticket.total_cents, amount_paid)
+
+        self.cli.show_ticket(ticket, change_breakdown)
         self.send(InputSymbol.TICKET_DISPENSED)
         self.send(InputSymbol.TRANSACTION_COMPLETE)
         

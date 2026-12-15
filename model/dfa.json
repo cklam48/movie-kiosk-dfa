@@ -1,0 +1,8 @@
+{
+  "states": ["Idle", "Movie_Selected", "Seats_Chosen", "Payment_Processed", "Ticket_Dispensed", "Error_Detected"],
+  "alphabet": ["movie_selected", "seats_chosen", "payment_made", "seats_unavailable", "payment_failed", "error_resolved", "ticket_dispensed", "transaction_complete"],
+  "start_state": "Idle",
+  "accepting_states": ["Idle", "Ticket_Dispensed"],
+  "transitions_file": "transitions.csv",
+  "undefined_pairs": "self-loop"
+}

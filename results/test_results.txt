@@ -1,0 +1,89 @@
+$ py tests/run_tests.py
+Part 1: DFA cases from cases.txt
+----------------------------------------------------------------------
+PASS  line 12: ε  ->  Idle, accept
+PASS  line 13: movie_selected  ->  Movie_Selected, reject
+PASS  line 14: movie_selected seats_chosen  ->  Seats_Chosen, reject
+PASS  line 15: movie_selected seats_chosen payment_made  ->  Payment_Processed, reject
+PASS  line 16: movie_selected seats_chosen payment_made ticket_dispensed  ->  Ticket_Dispensed, accept
+PASS  line 17: movie_selected seats_chosen payment_made ticket_dispensed transaction_complete  ->  Idle, accept
+PASS  line 20: movie_selected seats_chosen payment_made ticket_dispensed transaction_complete movie_selected seats_chosen payment_made ticket_dispensed transaction_complete  ->  Idle, accept
+PASS  line 23: movie_selected seats_chosen seats_unavailable  ->  Error_Detected, reject
+PASS  line 24: movie_selected seats_chosen payment_failed  ->  Error_Detected, reject
+PASS  line 25: movie_selected seats_chosen seats_unavailable error_resolved  ->  Seats_Chosen, reject
+PASS  line 26: movie_selected seats_chosen payment_failed error_resolved payment_made ticket_dispensed transaction_complete  ->  Idle, accept
+PASS  line 27: movie_selected seats_chosen seats_unavailable error_resolved seats_chosen payment_made ticket_dispensed  ->  Ticket_Dispensed, accept
+PASS  line 28: movie_selected seats_chosen payment_failed error_resolved payment_failed error_resolved payment_made ticket_dispensed transaction_complete  ->  Idle, accept
+PASS  line 31: payment_made  ->  Idle, accept
+PASS  line 32: ticket_dispensed transaction_complete  ->  Idle, accept
+PASS  line 33: movie_selected movie_selected  ->  Movie_Selected, reject
+PASS  line 34: movie_selected payment_made  ->  Movie_Selected, reject
+PASS  line 35: movie_selected seats_chosen seats_chosen  ->  Seats_Chosen, reject
+PASS  line 36: movie_selected seats_chosen payment_failed payment_made  ->  Error_Detected, reject
+PASS  line 37: movie_selected seats_chosen payment_made payment_failed  ->  Payment_Processed, reject
+PASS  line 40: cancel  ->  -, error
+PASS  line 41: movie_selected refund  ->  -, error
+----------------------------------------------------------------------
+22/22 cases passed
+
+Part 2: unit and integration tests (tests/test_kiosk.py)
+----------------------------------------------------------------------
+test_prompt_amount_returns_cents (test_kiosk.TestCLI.test_prompt_amount_returns_cents)
+'15.50' -> 1550 cents, and invalid amounts are asked again ... ok
+test_prompt_choice_loops_until_valid (test_kiosk.TestCLI.test_prompt_choice_loops_until_valid)
+Bad answers are rejected, and '2' returns index 1 ... ok
+test_prompt_payment_method (test_kiosk.TestCLI.test_prompt_payment_method)
+Option 3 is E-Wallet ... ok
+test_prompt_recovery (test_kiosk.TestCLI.test_prompt_recovery)
+Payment errors offer both options, and seat errors only offer repicking seats ... ok
+test_prompt_seats (test_kiosk.TestCLI.test_prompt_seats)
+Invalid or repeated seats are asked again, and valid seats come back uppercase ... ok
+test_happy_path (test_kiosk.TestDFA.test_happy_path)
+A full successful transaction ends back in Idle. ... ok
+test_invalid_input_is_ignored (test_kiosk.TestDFA.test_invalid_input_is_ignored)
+An input with no listed transition is a self-loop (state unchanged). ... ok
+test_payment_failed_then_recovered (test_kiosk.TestDFA.test_payment_failed_then_recovered)
+payment_failed -> Error_Detected, error_resolved -> Seats_Chosen. ... ok
+test_starts_in_idle (test_kiosk.TestDFA.test_starts_in_idle)
+q0 should be Idle, and Idle is accepting. ... ok
+test_symbol_outside_alphabet_raises (test_kiosk.TestDFA.test_symbol_outside_alphabet_raises)
+Anything not in Σ raises InvalidTransitionError. ... ok
+test_happy_path (test_kiosk.TestKiosk.test_happy_path)
+Card purchase of 2 seats ends in Idle with one ticket for $20.00. ... ok
+test_payment_failed_then_repick_releases_old_seats (test_kiosk.TestKiosk.test_payment_failed_then_repick_releases_old_seats)
+Choosing new seats after a failed payment frees the old ones. ... ok
+test_payment_failed_then_retry (test_kiosk.TestKiosk.test_payment_failed_then_retry)
+A declined card goes to Error_Detected, then a retry succeeds. ... ok
+test_seat_taken_then_repick (test_kiosk.TestKiosk.test_seat_taken_then_repick)
+A taken seat goes to Error_Detected; new seats are booked, the taken one is not double-booked. ... ok
+test_card_always_fails_at_rate_1 (test_kiosk.TestPayment.test_card_always_fails_at_rate_1)
+With failure_rate=1.0, card payment always raises PaymentFailedError. ... ok
+test_cash_exact (test_kiosk.TestPayment.test_cash_exact)
+Exact cash returns 0 change. ... ok
+test_cash_insufficient_raises (test_kiosk.TestPayment.test_cash_insufficient_raises)
+Underpaying with cash raises PaymentFailedError. ... ok
+test_cash_with_change (test_kiosk.TestPayment.test_cash_with_change)
+Overpaying with cash returns the correct change. ... ok
+test_display_shows_taken_seats (test_kiosk.TestSeats.test_display_shows_taken_seats)
+display() has one line per row, with [X] for taken seats ... ok
+test_invalid_seat_text_raises (test_kiosk.TestSeats.test_invalid_seat_text_raises)
+parse_seat("Z99") raises InvalidInputError ... ok
+test_load_movies (test_kiosk.TestSeats.test_load_movies)
+load_movies() returns Movie objects that each have their own seat map ... ok
+test_movie_str (test_kiosk.TestSeats.test_movie_str)
+Movie prints as 'Title - Time - $Price', with cents formatted correctly ... ok
+test_parse_seat (test_kiosk.TestSeats.test_parse_seat)
+'B4' -> (1, 3), lowercase and spaces are fine, and label() goes back the other way ... ok
+test_release (test_kiosk.TestSeats.test_release)
+Released seats can be reserved again ... ok
+test_reserve_open_seats (test_kiosk.TestSeats.test_reserve_open_seats)
+Reserving open seats succeeds and marks them taken ... ok
+test_reserve_taken_seat_raises (test_kiosk.TestSeats.test_reserve_taken_seat_raises)
+Reserving a taken seat raises SeatUnavailableError and books nothing ... ok
+
+----------------------------------------------------------------------
+Ran 26 tests in 0.005s
+
+OK
+
+ALL TESTS PASSED

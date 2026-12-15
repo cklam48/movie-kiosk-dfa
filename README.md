@@ -1,78 +1,104 @@
 # Movie Ticketing Kiosk DFA
-CS3110 group project: a movie ticketing kiosk modeled as a Deterministic Finite Automaton (DFA) in Python.
 
-## Team & File Ownership
-| Role | Member | Files |
-|---|---|---|
-| A: DFA Core + Integration | Chris | `dfa.py`, `errors.py`, `kiosk.py` |
-| B: Movies, Seats + CLI | Ryan Simpson | `movies.py`, `cli.py`, `main.py` |
-| C: Payments + Error Recovery | [Group Member 2] | `payment.py` |
-| Everyone | | `tests.py` (your own scenarios) |
+## 1. What the project is
 
-**Rule:** Only edit your own files. If you need a change in someone else's file, ask the owner.
+A movie ticketing kiosk modeled as a Deterministic Finite Automaton (DFA), written in Python for CS3110 (Formal Languages and Automata), Project 1. A customer picks a movie, chooses seats, and pays by cash, card, or e-wallet. The kiosk gives change in bills and coins, detects taken seats and failed payments, and offers ways to recover. Every step of the kiosk is a transition of the DFA, and the DFA itself is stored as data in `model/` so it can be checked against the report.
 
-## DFA Design (5-Tuple)
+**The 5-tuple** (stored in `model/dfa.json` and `model/transitions.csv`):
+
 - **Q** = { Idle, Movie_Selected, Seats_Chosen, Payment_Processed, Ticket_Dispensed, Error_Detected }
 - **Σ** = { movie_selected, seats_chosen, payment_made, seats_unavailable, payment_failed, error_resolved, ticket_dispensed, transaction_complete }
 - **q₀** = Idle
 - **F** = { Idle, Ticket_Dispensed }
+- **δ** = the 8 rows of `model/transitions.csv`. Any (state, input) pair not listed there is a self-loop, so δ is total.
 
-## Transition Table (δ)
-| Current State | Input | Next State |
+### Repository layout
+
+| Path | Contents |
+|---|---|
+| `src/` | The kiosk: `dfa.py` (walks the model), `kiosk.py` (drives the DFA), `movies.py`, `payment.py`, `cli.py`, `errors.py`, `main.py` |
+| `model/` | The machine as data: `dfa.json` (Q, Σ, q₀, F) and `transitions.csv` (δ, one row per transition, same order as the report's transition table) |
+| `tests/` | `cases.txt` (DFA input strings and expected results), `test_kiosk.py` (unit and integration tests), `run_tests.py` (runs both), `run_scenarios.py` (regenerates `results/`) |
+| `results/` | Raw output behind the report: `test_results.txt` and one file per kiosk scenario in `scenarios/` |
+| `docs/` | `report.pdf` and the state diagram source |
+
+### Team
+
+| Member | Role | Files |
 |---|---|---|
-| Idle | movie_selected | Movie_Selected |
-| Movie_Selected | seats_chosen | Seats_Chosen |
-| Seats_Chosen | payment_made | Payment_Processed |
-| Seats_Chosen | seats_unavailable | Error_Detected |
-| Seats_Chosen | payment_failed | Error_Detected |
-| Error_Detected | error_resolved | Seats_Chosen |
-| Payment_Processed | ticket_dispensed | Ticket_Dispensed |
-| Ticket_Dispensed | transaction_complete | Idle |
-| Any state | any other input | Same state (input ignored) |
+| Chris Lam | DFA core, integration, README, report | `dfa.py`, `errors.py`, `kiosk.py`, `model/` |
+| Ryan Simpson | Movies, seats, command-line interface | `movies.py`, `cli.py`, `main.py` |
+| Jairon Caicedo | Payments and change | `payment.py` |
+| Everyone | Tests for their own module | `tests/` |
 
-## Design Decisions
-1. **Total δ:** Any undefined (state, input) pair loops back to the same state. The kiosk ignores invalid actions instead of crashing or getting stuck in a trap state.
-2. **`transaction_complete` added to Σ:** Replaces the spec's "-" transition, since a DFA can't change state without reading an input.
-3. **Seats are chosen, then checked:** `seats_chosen` is sent as soon as the user enters seats, and availability is checked after. This way a taken seat is detected in Seats_Chosen, where `seats_unavailable` leads to Error_Detected. After `error_resolved`, the kiosk is back in Seats_Chosen and asks for new seats.
-4. **No cancel option:** Not required, so we left it out to keep things simple.
+## 2. Prerequisites
 
-## Module Contract (who produces which DFA input)
-| Input Symbol | Produced when | Owner |
-|---|---|---|
-| movie_selected | User picks a movie | B |
-| seats_chosen | User enters seats (availability is checked next) | B |
-| seats_unavailable | `SeatMap.reserve()` raises `SeatUnavailableError` | B |
-| payment_made | `PaymentProcessor.process()` succeeds | C |
-| payment_failed | `PaymentProcessor.process()` raises `PaymentFailedError` | C |
-| error_resolved | User picks a recovery option | A + C |
-| ticket_dispensed | Ticket and change are printed | A + C |
-| transaction_complete | Transaction finishes, kiosk resets | A |
+- **Python 3.13 or newer.** Tested on Python 3.14.7 (Windows 11) and Python 3.13 (Linux). Check with `py --version` on Windows or `python3 --version` on macOS/Linux.
+- **Git**, to clone the repository.
+- No third-party packages. Everything uses the Python standard library.
 
-All transitions are sent through `Kiosk.send()` in `kiosk.py`.
+> On Windows the commands below use `py`. On macOS and Linux, replace `py` with `python3`.
 
-## Notes
-- Store all money as **integer cents** (e.g. $12.50 = `1250`) to avoid float rounding errors.
-- Custom exceptions live in `errors.py`. Import them from there.
-- `format_money(cents)` in `movies.py` turns cents into `$10.50`. Reuse it instead of writing another one.
+## 3. Build
 
-## Setup (one time)
-1. Install Git and Python (python.org, check **"Add python.exe to PATH"**)
-2. Set your Git identity:
-   `git config --global user.name "Your Name"`
-   `git config --global user.email "your-github-email"`
-3. Clone the repo: `git clone https://github.com/cklam48/movie-kiosk-dfa.git`
-4. Open the folder in VS Code: `cd movie-kiosk-dfa` then `code .`
+There is nothing to compile or install. Clone the repository and move into it:
 
-## How to Run
-- Run the kiosk: `py main.py`
-- Run all tests: `py -m unittest tests -v`
-- Test the DFA alone: `py dfa.py`
+```
+git clone https://github.com/cklam48/movie-kiosk-dfa.git
+cd movie-kiosk-dfa
+```
 
-> **Windows note:** If `python` opens the Microsoft Store, use `py` instead.
+All commands below are run from this folder.
 
-## Git Workflow
-1. `git pull`: **always do this first**
-2. Edit your files
-3. `git add <your files>`
-4. `git commit -m "what you changed"`
-5. `git push`
+## 4. Run on one input
+
+**The DFA on one input string.** Give the input symbols as arguments. The program prints every transition, the final state, and whether the string is accepted:
+
+```
+py src/dfa.py movie_selected seats_chosen payment_made ticket_dispensed
+```
+
+Expected output:
+
+```
+Input: movie_selected seats_chosen payment_made ticket_dispensed
+Start: Idle
+Idle               --movie_selected--> Movie_Selected
+Movie_Selected     --seats_chosen--> Seats_Chosen
+Seats_Chosen       --payment_made--> Payment_Processed
+Payment_Processed  --ticket_dispensed--> Ticket_Dispensed
+Final state: Ticket_Dispensed
+Accepted: True
+```
+
+**The full kiosk**, interactively:
+
+```
+py src/main.py
+```
+
+For one card purchase, type `1` (buy tickets), `1` (first movie), `A1, A2` (seats), `2` (card), then `2` to quit. The kiosk prints `[DFA: <state>]` after every transition. Cards and e-wallets are declined 20% of the time at random, so a run may take a recovery path.
+
+## 5. Reproduce the report's tables
+
+Run all tests (22 DFA cases from `tests/cases.txt`, then 26 unit and integration tests):
+
+```
+py tests/run_tests.py
+```
+
+The last line should read `ALL TESTS PASSED`.
+
+Regenerate everything in `results/`:
+
+```
+py tests/run_scenarios.py
+```
+
+This plays seven scripted customers through the real kiosk and saves each screen to `results/scenarios/`. It then reruns the tests and saves their output to `results/test_results.txt`. Random declines are replaced by fixed values (0.1 = declined, 0.9 = approved), so every run produces the same files. Running `git diff results/` afterwards should show no changes except the test timing line.
+
+| Report table | Reproduced from |
+|---|---|
+| Transition table (δ) | `model/transitions.csv` |
+| Test results | `results/test_results.txt` (from `py tests/run_tests.py`) |
+| Example runs | `results/scenarios/01_card_purchase.txt` … `07_invalid_inputs.txt` (from `py tests/run_scenarios.py`) |

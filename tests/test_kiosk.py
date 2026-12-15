@@ -1,13 +1,18 @@
 """
-tests.py
-Test scenarios for the Movie Ticketing Kiosk.
+tests/test_kiosk.py
+Unit and integration tests for the Movie Ticketing Kiosk.
 Owner: Everyone (each person writes the tests for their own module)
 
-Run all tests:   py -m unittest tests -v
+Run everything (these tests + cases.txt):   py tests/run_tests.py
 """
 
+import sys
 import unittest
+from pathlib import Path
 from unittest.mock import patch
+
+# The code lives in src/, so add it to Python's import path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from cli import KioskCLI
 from dfa import KioskDFA, State, InputSymbol
@@ -235,7 +240,7 @@ class FakeCLI:
     def prompt_payment_method(self): return self.method_answers.pop(0)
     def prompt_amount(self, amount_due): return amount_due
     def prompt_recovery(self, error): return self.recovery_answers.pop(0)
-    def show_ticket(self, ticket): self.tickets.append(ticket)
+    def show_ticket(self, ticket, change_breakdown=None): self.tickets.append(ticket)
 
 
 class FakeProcessor:
