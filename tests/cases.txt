@@ -1,41 +1,48 @@
 # DFA test cases for the Movie Ticketing Kiosk
 #
-# Format:  inputs | expected final state | accept or reject
+# Format:  inputs | expected final state | accept/reject/error | what it tests
 #   inputs     symbols from Σ separated by spaces; "-" means the empty string ε
 #   accept     the final state is in F = {Idle, Ticket_Dispensed}
 #   reject     the final state is not in F
 #   error      the input contains a symbol not in Σ, so the DFA refuses it
 #
-# Lines starting with # are comments.
+# Lines starting with # are comments. The case number is the order in this
+# file, and matches the # column of the test table in the report.
 
-# --- Empty input and the happy path ---
-- | Idle | accept
-movie_selected | Movie_Selected | reject
-movie_selected seats_chosen | Seats_Chosen | reject
-movie_selected seats_chosen payment_made | Payment_Processed | reject
-movie_selected seats_chosen payment_made ticket_dispensed | Ticket_Dispensed | accept
-movie_selected seats_chosen payment_made ticket_dispensed transaction_complete | Idle | accept
+# --- Short strings ---
+- | Idle | accept | Empty string; ε is in L(M) because q0 is in F
+movie_selected | Movie_Selected | reject | One-symbol string; shortest rejected string
+transaction_complete | Idle | accept | One-symbol self-loop on q0; shortest non-empty accepted string
 
-# --- Two purchases in a row ---
-movie_selected seats_chosen payment_made ticket_dispensed transaction_complete movie_selected seats_chosen payment_made ticket_dispensed transaction_complete | Idle | accept
+# --- Normal path ---
+movie_selected seats_chosen | Seats_Chosen | reject | Seats chosen, no payment yet
+movie_selected seats_chosen payment_made | Payment_Processed | reject | Paid, ticket not dispensed
+movie_selected seats_chosen payment_made ticket_dispensed | Ticket_Dispensed | accept | Shortest string ending in Ticket_Dispensed
+movie_selected seats_chosen payment_made ticket_dispensed transaction_complete | Idle | accept | One complete purchase
+movie_selected seats_chosen payment_made ticket_dispensed transaction_complete movie_selected seats_chosen payment_made ticket_dispensed transaction_complete | Idle | accept | Two purchases back to back
 
-# --- Error paths ---
-movie_selected seats_chosen seats_unavailable | Error_Detected | reject
-movie_selected seats_chosen payment_failed | Error_Detected | reject
-movie_selected seats_chosen seats_unavailable error_resolved | Seats_Chosen | reject
-movie_selected seats_chosen payment_failed error_resolved payment_made ticket_dispensed transaction_complete | Idle | accept
-movie_selected seats_chosen seats_unavailable error_resolved seats_chosen payment_made ticket_dispensed | Ticket_Dispensed | accept
-movie_selected seats_chosen payment_failed error_resolved payment_failed error_resolved payment_made ticket_dispensed transaction_complete | Idle | accept
+# --- Every error edge and the recovery edge ---
+movie_selected seats_chosen seats_unavailable | Error_Detected | reject | Error edge: seat already taken
+movie_selected seats_chosen payment_failed | Error_Detected | reject | Error edge: payment declined or short
+movie_selected seats_chosen seats_unavailable error_resolved | Seats_Chosen | reject | Recovery edge after a seat error
+movie_selected seats_chosen payment_failed error_resolved payment_made ticket_dispensed transaction_complete | Idle | accept | Payment fails, retry succeeds
+movie_selected seats_chosen seats_unavailable error_resolved seats_chosen payment_made ticket_dispensed | Ticket_Dispensed | accept | Seat error, new seats (self-loop), purchase
+movie_selected seats_chosen payment_failed error_resolved payment_failed error_resolved payment_made ticket_dispensed transaction_complete | Idle | accept | Two payment failures in a row
+movie_selected seats_chosen seats_unavailable error_resolved payment_failed error_resolved payment_made ticket_dispensed transaction_complete | Idle | accept | Seat error then payment error
 
-# --- Self-loops: inputs with no listed transition leave the state unchanged ---
-payment_made | Idle | accept
-ticket_dispensed transaction_complete | Idle | accept
-movie_selected movie_selected | Movie_Selected | reject
-movie_selected payment_made | Movie_Selected | reject
-movie_selected seats_chosen seats_chosen | Seats_Chosen | reject
-movie_selected seats_chosen payment_failed payment_made | Error_Detected | reject
-movie_selected seats_chosen payment_made payment_failed | Payment_Processed | reject
+# --- Almost valid: one symbol missing or out of place ---
+movie_selected seats_chosen payment_failed payment_made ticket_dispensed transaction_complete | Error_Detected | reject | Case 12 without error_resolved: payment ignored in error state
+movie_selected seats_chosen payment_made transaction_complete | Payment_Processed | reject | Case 7 without ticket_dispensed
+movie_selected payment_made ticket_dispensed transaction_complete | Movie_Selected | reject | Case 7 without seats_chosen
+seats_chosen payment_made ticket_dispensed transaction_complete | Idle | accept | Case 7 without movie_selected: all self-loops on q0
+movie_selected seats_chosen payment_made seats_unavailable | Payment_Processed | reject | Seat error after payment is ignored
+movie_selected seats_chosen payment_made ticket_dispensed payment_failed | Ticket_Dispensed | accept | Payment failure after dispensing is ignored
+
+# --- Other self-loops ---
+movie_selected movie_selected | Movie_Selected | reject | Repeated symbol is a self-loop
+movie_selected seats_chosen error_resolved | Seats_Chosen | reject | error_resolved with no error is ignored
+movie_selected seats_chosen seats_unavailable seats_unavailable | Error_Detected | reject | Second error while already in error state
 
 # --- Symbols outside Σ ---
-cancel | - | error
-movie_selected refund | - | error
+cancel | - | error | Symbol not in Σ is refused
+movie_selected refund | - | error | Valid prefix, then a symbol not in Σ

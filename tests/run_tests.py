@@ -22,15 +22,16 @@ from errors import InvalidTransitionError  # noqa: E402
 
 
 def parse_cases(path):
-    """Yield (line_number, symbols, expected_state, expected_result) for each case line."""
+    """Yield (symbols, expected_state, expected_result, description) for each case line."""
     with open(path, encoding="utf-8") as f:
-        for number, line in enumerate(f, start=1):
+        for line in f:
             line = line.strip()
             if not line or line.startswith("#"):
                 continue
-            inputs, expected_state, expected_result = (part.strip() for part in line.split("|"))
+            inputs, expected_state, expected_result, description = (
+                part.strip() for part in line.split("|"))
             symbols = [] if inputs == "-" else inputs.split()
-            yield number, symbols, expected_state, expected_result
+            yield symbols, expected_state, expected_result, description
 
 
 def run_case(symbols):
@@ -49,19 +50,26 @@ def run_case(symbols):
 
 
 def run_cases(path):
-    """Run every case in cases.txt, print one line each, and return the number of failures."""
-    print(f"Part 1: DFA cases from {path.name}")
+    """
+    Run every case in cases.txt and print the test table:
+    #, input, expected, actual, pass, what it tests.
+    Returns the number of failures.
+    """
+    print(f"Part 1: DFA cases from tests/{path.name}")
     print("-" * 70)
     failures = 0
     total = 0
-    for number, symbols, expected_state, expected_result in parse_cases(path):
+    for number, (symbols, expected_state, expected_result, description) in \
+            enumerate(parse_cases(path), start=1):
         total += 1
         state, result = run_case(symbols)
         ok = (state, result) == (expected_state, expected_result)
         failures += not ok
-        shown = " ".join(symbols) if symbols else "ε"
-        status = "PASS" if ok else f"FAIL (expected {expected_state}, {expected_result})"
-        print(f"{status:4}  line {number:>2}: {shown}  ->  {state}, {result}")
+        print(f"#{number}  input:    {' '.join(symbols) if symbols else 'ε'}")
+        print(f"     expected: {expected_state}, {expected_result}")
+        print(f"     actual:   {state}, {result}")
+        print(f"     pass:     {'PASS' if ok else 'FAIL'}")
+        print(f"     tests:    {description}")
     print("-" * 70)
     print(f"{total - failures}/{total} cases passed\n")
     return failures
