@@ -14,7 +14,7 @@ from dfa import KioskDFA, State, InputSymbol
 from errors import (InvalidInputError, InvalidTransitionError,
                     PaymentFailedError, SeatUnavailableError)
 from movies import Movie, SeatMap, load_movies
-from payment import PaymentMethod
+from payment import PaymentMethod, PaymentProcessor
 from kiosk import Kiosk
 
 
@@ -178,23 +178,39 @@ class TestCLI(unittest.TestCase):
 # Payment tests
 # ---------------------------------------------------------------------------
 class TestPayment(unittest.TestCase):
-    """Tests for payment.py. Replace each skipTest with a real test."""
+    """Tests for payment.py."""
 
     def test_cash_exact(self):
         """Exact cash returns 0 change."""
-        self.skipTest("TODO")
+        processor = PaymentProcessor(failure_rate=1.0)
+        self.assertEqual(processor.process(PaymentMethod.CASH, 1250, 1250), 0)
+        self.assertEqual(processor.calculate_change(1250, 1250), {})
 
     def test_cash_with_change(self):
         """Overpaying with cash returns the correct change."""
-        self.skipTest("TODO")
+        processor = PaymentProcessor()
+        self.assertEqual(processor.process(PaymentMethod.CASH, 1250, 2000), 750)
+        self.assertEqual(processor.calculate_change(1250, 2000),
+                         {"$5": 1, "$1": 2, "25¢": 2})
+        self.assertEqual(processor.calculate_change(1250, 1625),
+                         {"$1": 3, "25¢": 3})
 
     def test_cash_insufficient_raises(self):
         """Underpaying with cash raises PaymentFailedError."""
-        self.skipTest("TODO")
+        processor = PaymentProcessor()
+        with self.assertRaises(PaymentFailedError):
+            processor.process(PaymentMethod.CASH, 1250, 1000)
+        with self.assertRaises(PaymentFailedError):
+            processor.process(PaymentMethod.CASH, 1250)
+        with self.assertRaises(PaymentFailedError):
+            processor.calculate_change(1250, 1000)
 
     def test_card_always_fails_at_rate_1(self):
         """With failure_rate=1.0, card payment always raises PaymentFailedError."""
-        self.skipTest("TODO")
+        processor = PaymentProcessor(failure_rate=1.0)
+        with patch("payment.random.random", return_value=0.999):
+            with self.assertRaises(PaymentFailedError):
+                processor.process(PaymentMethod.CARD, 1250)
 
 
 # ---------------------------------------------------------------------------
@@ -284,4 +300,3 @@ class TestKiosk(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
-    
