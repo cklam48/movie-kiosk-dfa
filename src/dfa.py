@@ -149,27 +149,31 @@ class KioskDFA:
 
 
 # ---------------------------------------------------------------------------
-# Quick self-test: run `python dfa.py` to see a full transaction
+# Run the DFA on one input string from the command line:
+#   py src/dfa.py movie_selected seats_chosen payment_made
+# With no arguments it runs a built-in example that includes an error and
+# an ignored (self-loop) input.
 # ---------------------------------------------------------------------------
 if __name__ == "__main__":
-    dfa = KioskDFA()
-    test_inputs = [
-        InputSymbol.MOVIE_SELECTED,
-        InputSymbol.SEATS_CHOSEN,
-        InputSymbol.PAYMENT_FAILED,        # error
-        InputSymbol.ERROR_RESOLVED,        # recover
-        InputSymbol.PAYMENT_MADE,
-        InputSymbol.MOVIE_SELECTED,        # invalid here -> ignored
-        InputSymbol.TICKET_DISPENSED,
-        InputSymbol.TRANSACTION_COMPLETE,
-    ]
+    import sys
 
+    example = ["movie_selected", "seats_chosen", "payment_failed", "error_resolved",
+               "payment_made", "movie_selected", "ticket_dispensed", "transaction_complete"]
+    words = sys.argv[1:] or example
+
+    dfa = KioskDFA()
+    print(f"Input: {' '.join(words)}")
     print(f"Start: {dfa.current_state.value}")
-    for symbol in test_inputs:
+    for word in words:
+        try:
+            symbol = InputSymbol(word)     # look up the symbol by its value
+        except ValueError:
+            print(f"Rejected: '{word}' is not in the input alphabet")
+            sys.exit(1)
         before = dfa.current_state
         after = dfa.transition(symbol)
-        note = "" if before != after else "   (ignored)"
-        print(f"{before.value:18} --{symbol.value}--> {after.value}{note}")
+        note = "   (no transition listed: self-loop)" if before == after else ""
+        print(f"{before.value:18} --{word}--> {after.value}{note}")
 
     print(f"Final state: {dfa.current_state.value}")
     print(f"Accepted: {dfa.is_accepting()}")
