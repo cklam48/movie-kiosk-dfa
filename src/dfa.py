@@ -2,13 +2,18 @@
 dfa.py
 DFA core for the Movie Ticketing Kiosk.
 Defines the 5-tuple (Q, Σ, δ, q0, F) and the logic to move between states.
+δ, q0 and F are loaded from the files in model/, so the machine itself is
+data and this file only walks it.
 
 Design decision: δ is a total function. Any (state, input) pair not listed
 in the transition table loops back to the same state, so invalid actions
 are ignored instead of crashing the kiosk or trapping it in a dead state.
 """
 
+import csv
+import json
 from enum import Enum
+from pathlib import Path
 
 from errors import InvalidTransitionError
 
@@ -42,21 +47,45 @@ class InputSymbol(Enum):
 
 
 # ---------------------------------------------------------------------------
-# δ: the transition table
-# Key = (current state, input symbol), Value = next state.
-# Only the 8 "real" transitions are listed; every other pair is a self-loop
-# (handled in KioskDFA.transition).
+# Loading the model
+# The 5-tuple lives in model/ as data, not as Python code:
+#   model/dfa.json         Q, Σ, q0, F
+#   model/transitions.csv  δ, one row per transition (matches Table I)
+# Any (state, input) pair not in the CSV is a self-loop (see transition()).
 # ---------------------------------------------------------------------------
-TRANSITIONS = {
-    (State.IDLE, InputSymbol.MOVIE_SELECTED): State.MOVIE_SELECTED,
-    (State.MOVIE_SELECTED, InputSymbol.SEATS_CHOSEN): State.SEATS_CHOSEN,
-    (State.SEATS_CHOSEN, InputSymbol.PAYMENT_MADE): State.PAYMENT_PROCESSED,
-    (State.SEATS_CHOSEN, InputSymbol.SEATS_UNAVAILABLE): State.ERROR_DETECTED,
-    (State.SEATS_CHOSEN, InputSymbol.PAYMENT_FAILED): State.ERROR_DETECTED,
-    (State.ERROR_DETECTED, InputSymbol.ERROR_RESOLVED): State.SEATS_CHOSEN,
-    (State.PAYMENT_PROCESSED, InputSymbol.TICKET_DISPENSED): State.TICKET_DISPENSED,
-    (State.TICKET_DISPENSED, InputSymbol.TRANSACTION_COMPLETE): State.IDLE,
-}
+MODEL_DIR = Path(__file__).resolve().parent.parent / "model"
+
+
+def load_model(model_dir=MODEL_DIR):
+    """
+    Read the 5-tuple from model/ and return (start_state, accepting_states, transitions).
+
+    Checks the files against the State and InputSymbol enums, so the code
+    and the model can never silently disagree. Raises ValueError if they do.
+    """
+    with open(model_dir / "dfa.json", encoding="utf-8") as f:
+        spec = json.load(f)
+
+    # Q and Σ in the file must be exactly the states and symbols the code knows
+    if set(spec["states"]) != {s.value for s in State}:
+        raise ValueError("model/dfa.json 'states' does not match the State enum")
+    if set(spec["alphabet"]) != {a.value for a in InputSymbol}:
+        raise ValueError("model/dfa.json 'alphabet' does not match the InputSymbol enum")
+
+    # State("Idle") looks up the enum member by its value, like valueOf() in Java
+    start_state = State(spec["start_state"])
+    accepting_states = {State(name) for name in spec["accepting_states"]}
+
+    transitions = {}
+    with open(model_dir / spec["transitions_file"], encoding="utf-8", newline="") as f:
+        for row in csv.DictReader(f):
+            key = (State(row["current_state"]), InputSymbol(row["input"]))
+            if key in transitions:
+                # Two rows for the same (state, input) would make δ non-deterministic
+                raise ValueError(f"duplicate transition for {row['current_state']}, {row['input']}")
+            transitions[key] = State(row["next_state"])
+
+    return start_state, accepting_states, transitions
 
 
 class KioskDFA:
@@ -64,14 +93,12 @@ class KioskDFA:
 
     def __init__(self):
         """Set up the 5-tuple and start in the initial state q0."""
+        start_state, accepting_states, transitions = load_model()
         self.states = set(State)                 # Q
         self.alphabet = set(InputSymbol)         # Σ
-        self.transitions = TRANSITIONS           # δ
-        self.start_state = State.IDLE            # q0
-        self.accepting_states = {                # F
-            State.IDLE,
-            State.TICKET_DISPENSED,
-        }
+        self.transitions = transitions           # δ  (from model/transitions.csv)
+        self.start_state = start_state           # q0 (from model/dfa.json)
+        self.accepting_states = accepting_states # F  (from model/dfa.json)
 
         self.current_state = self.start_state
         self.history = []  # list of (from_state, symbol, to_state) steps
