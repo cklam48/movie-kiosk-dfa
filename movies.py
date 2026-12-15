@@ -117,6 +117,6 @@ def load_movies():
     return [
         Movie("The Automaton", "1:15 PM", 1050),
         Movie("Midnight Transition", "4:00 PM", 1250),
-        Movie("Accept State", "7:30 PM", 1400),
-        Movie("Error Detected", "10:00 PM", 1100, rows=4, cols=6),
+        Movie("Doomsday", "7:30 PM", 1400),
+        Movie("Focker in Law", "10:00 PM", 1100, rows=4, cols=6),
     ]
