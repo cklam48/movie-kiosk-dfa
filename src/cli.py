@@ -147,12 +147,21 @@ class KioskCLI:
         index = self.prompt_choice("What would you like to do?", [label for label, _ in options])
         return options[index][1]
 
-    def show_ticket(self, ticket):
-        """Print the final ticket and any change owed"""
+    def show_ticket(self, ticket, change_breakdown=None):
+        """
+        Print the final ticket and the change being dispensed
+
+        change_breakdown is the dict from PaymentProcessor.calculate_change,
+        for example {"$5": 1, "25¢": 2}, which prints as "1 x $5, 2 x 25¢"
+        """
         print()
         print("=" * 40)
         print(ticket)   # Ticket.__str__ (payment.py) builds the ticket text
         print("=" * 40)
         if ticket.change_cents > 0:
-            print(f"Your change: {format_money(ticket.change_cents)}")
+            if change_breakdown:
+                coins = ", ".join(f"{count} x {label}" for label, count in change_breakdown.items())
+            else:
+                coins = format_money(ticket.change_cents)
+            print(f"Dispensing change: {coins}")
         print("Enjoy the movie!")

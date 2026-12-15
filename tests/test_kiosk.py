@@ -240,7 +240,7 @@ class FakeCLI:
     def prompt_payment_method(self): return self.method_answers.pop(0)
     def prompt_amount(self, amount_due): return amount_due
     def prompt_recovery(self, error): return self.recovery_answers.pop(0)
-    def show_ticket(self, ticket): self.tickets.append(ticket)
+    def show_ticket(self, ticket, change_breakdown=None): self.tickets.append(ticket)
 
 
 class FakeProcessor:
