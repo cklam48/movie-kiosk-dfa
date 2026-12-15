@@ -38,10 +38,15 @@ seats_chosen payment_made ticket_dispensed transaction_complete | Idle | accept 
 movie_selected seats_chosen payment_made seats_unavailable | Payment_Processed | reject | Seat error after payment is ignored
 movie_selected seats_chosen payment_made ticket_dispensed payment_failed | Ticket_Dispensed | accept | Payment failure after dispensing is ignored
 
-# --- Other self-loops ---
-movie_selected movie_selected | Movie_Selected | reject | Repeated symbol is a self-loop
-movie_selected seats_chosen error_resolved | Seats_Chosen | reject | error_resolved with no error is ignored
-movie_selected seats_chosen seats_unavailable seats_unavailable | Error_Detected | reject | Second error while already in error state
+# --- Self-loop sweeps: reach a state, then send every symbol it ignores ---
+# Together with the cases above, these exercise all 48 cells of δ
+# (check with: py tests/run_tests.py, which prints the coverage).
+seats_chosen payment_made seats_unavailable payment_failed error_resolved ticket_dispensed transaction_complete | Idle | accept | All 7 self-loops on Idle
+movie_selected movie_selected payment_made seats_unavailable payment_failed error_resolved ticket_dispensed transaction_complete | Movie_Selected | reject | All 7 self-loops on Movie_Selected
+movie_selected seats_chosen movie_selected seats_chosen error_resolved ticket_dispensed transaction_complete | Seats_Chosen | reject | All 5 self-loops on Seats_Chosen
+movie_selected seats_chosen payment_made movie_selected seats_chosen payment_made seats_unavailable payment_failed error_resolved transaction_complete | Payment_Processed | reject | All 7 self-loops on Payment_Processed
+movie_selected seats_chosen payment_made ticket_dispensed movie_selected seats_chosen payment_made seats_unavailable payment_failed error_resolved ticket_dispensed | Ticket_Dispensed | accept | All 7 self-loops on Ticket_Dispensed
+movie_selected seats_chosen seats_unavailable movie_selected seats_chosen payment_made seats_unavailable payment_failed ticket_dispensed transaction_complete | Error_Detected | reject | All 7 self-loops on Error_Detected
 
 # --- Symbols outside Σ ---
 cancel | - | error | Symbol not in Σ is refused

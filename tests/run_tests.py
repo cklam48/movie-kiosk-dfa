@@ -34,8 +34,11 @@ def parse_cases(path):
             yield symbols, expected_state, expected_result, description
 
 
-def run_case(symbols):
-    """Run one input string through a fresh DFA. Return (final_state, result)."""
+def run_case(symbols, cells_used=None):
+    """
+    Run one input string through a fresh DFA. Return (final_state, result).
+    If cells_used is a set, every (state, symbol) cell of δ that was used is added to it.
+    """
     dfa = KioskDFA()
     try:
         for text in symbols:
@@ -43,6 +46,8 @@ def run_case(symbols):
                 symbol = InputSymbol(text)   # look up the symbol by its value
             except ValueError:
                 symbol = text                # not in Σ; let the DFA reject it
+            if cells_used is not None and symbol in dfa.alphabet:
+                cells_used.add((dfa.current_state, symbol))
             dfa.transition(symbol)
     except InvalidTransitionError:
         return "-", "error"
@@ -59,10 +64,11 @@ def run_cases(path):
     print("-" * 70)
     failures = 0
     total = 0
+    cells_used = set()
     for number, (symbols, expected_state, expected_result, description) in \
             enumerate(parse_cases(path), start=1):
         total += 1
-        state, result = run_case(symbols)
+        state, result = run_case(symbols, cells_used)
         ok = (state, result) == (expected_state, expected_result)
         failures += not ok
         print(f"#{number}  input:    {' '.join(symbols) if symbols else 'ε'}")
@@ -71,6 +77,12 @@ def run_cases(path):
         print(f"     pass:     {'PASS' if ok else 'FAIL'}")
         print(f"     tests:    {description}")
     print("-" * 70)
+    dfa = KioskDFA()
+    all_cells = len(dfa.states) * len(dfa.alphabet)
+    listed = sum(1 for cell in cells_used if cell in dfa.transitions)
+    print(f"Cells of δ exercised: {len(cells_used)}/{all_cells} "
+          f"({listed}/{len(dfa.transitions)} listed transitions, "
+          f"{len(cells_used) - listed}/{all_cells - len(dfa.transitions)} self-loops)")
     print(f"{total - failures}/{total} cases passed\n")
     return failures
 
