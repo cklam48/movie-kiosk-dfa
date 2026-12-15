@@ -64,9 +64,9 @@ All transitions are sent through `Kiosk.send()` in `kiosk.py`.
 4. Open the folder in VS Code: `cd movie-kiosk-dfa` then `code .`
 
 ## How to Run
-- Run the kiosk: `py main.py`
-- Run all tests: `py -m unittest tests -v`
-- Test the DFA alone: `py dfa.py`
+- Run the kiosk: `py src/main.py`
+- Run all tests: `py -m unittest discover -s tests -v`
+- Test the DFA alone: `py src/dfa.py`
 
 > **Windows note:** If `python` opens the Microsoft Store, use `py` instead.
 
