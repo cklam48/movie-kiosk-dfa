@@ -1,0 +1,41 @@
+# DFA test cases for the Movie Ticketing Kiosk
+#
+# Format:  inputs | expected final state | accept or reject
+#   inputs     symbols from Σ separated by spaces; "-" means the empty string ε
+#   accept     the final state is in F = {Idle, Ticket_Dispensed}
+#   reject     the final state is not in F
+#   error      the input contains a symbol not in Σ, so the DFA refuses it
+#
+# Lines starting with # are comments.
+
+# --- Empty input and the happy path ---
+- | Idle | accept
+movie_selected | Movie_Selected | reject
+movie_selected seats_chosen | Seats_Chosen | reject
+movie_selected seats_chosen payment_made | Payment_Processed | reject
+movie_selected seats_chosen payment_made ticket_dispensed | Ticket_Dispensed | accept
+movie_selected seats_chosen payment_made ticket_dispensed transaction_complete | Idle | accept
+
+# --- Two purchases in a row ---
+movie_selected seats_chosen payment_made ticket_dispensed transaction_complete movie_selected seats_chosen payment_made ticket_dispensed transaction_complete | Idle | accept
+
+# --- Error paths ---
+movie_selected seats_chosen seats_unavailable | Error_Detected | reject
+movie_selected seats_chosen payment_failed | Error_Detected | reject
+movie_selected seats_chosen seats_unavailable error_resolved | Seats_Chosen | reject
+movie_selected seats_chosen payment_failed error_resolved payment_made ticket_dispensed transaction_complete | Idle | accept
+movie_selected seats_chosen seats_unavailable error_resolved seats_chosen payment_made ticket_dispensed | Ticket_Dispensed | accept
+movie_selected seats_chosen payment_failed error_resolved payment_failed error_resolved payment_made ticket_dispensed transaction_complete | Idle | accept
+
+# --- Self-loops: inputs with no listed transition leave the state unchanged ---
+payment_made | Idle | accept
+ticket_dispensed transaction_complete | Idle | accept
+movie_selected movie_selected | Movie_Selected | reject
+movie_selected payment_made | Movie_Selected | reject
+movie_selected seats_chosen seats_chosen | Seats_Chosen | reject
+movie_selected seats_chosen payment_failed payment_made | Error_Detected | reject
+movie_selected seats_chosen payment_made payment_failed | Payment_Processed | reject
+
+# --- Symbols outside Σ ---
+cancel | - | error
+movie_selected refund | - | error
