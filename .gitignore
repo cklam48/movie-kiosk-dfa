@@ -221,3 +221,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# LaTeX build files (docs/report.pdf itself is committed)
+*.aux
+*.out
+*.synctex.gz

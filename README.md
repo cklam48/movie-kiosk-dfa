@@ -18,9 +18,9 @@ A movie ticketing kiosk modeled as a Deterministic Finite Automaton (DFA), writt
 |---|---|
 | `src/` | The kiosk: `dfa.py` (walks the model), `kiosk.py` (drives the DFA), `movies.py`, `payment.py`, `cli.py`, `errors.py`, `main.py` |
 | `model/` | The machine as data: `dfa.json` (Q, Σ, q₀, F) and `transitions.csv` (δ, one row per transition, same order as the report's transition table) |
-| `tests/` | `cases.txt` (DFA input strings and expected results), `test_kiosk.py` (unit and integration tests), `run_tests.py` (runs both), `run_scenarios.py` (regenerates `results/`) |
-| `results/` | Raw output behind the report: `test_results.txt` and one file per kiosk scenario in `scenarios/` |
-| `docs/` | `report.pdf` and the state diagram source |
+| `tests/` | `cases.txt` (DFA input strings and expected results), `test_kiosk.py` (unit and integration tests), `run_tests.py` (runs both), `minimize.py` (table filling), `mutate.py` (mutation test), `run_scenarios.py` (regenerates `results/`) |
+| `results/` | Raw output behind the report: `test_results.txt`, `minimization.txt`, `mutation.txt`, and one file per kiosk session in `scenarios/` |
+| `docs/` | `report.pdf`, its LaTeX source `report.tex`, and the state diagram source (`make_diagram.py`, `state_diagram.dot`) |
 
 ### Team
 
@@ -36,6 +36,7 @@ A movie ticketing kiosk modeled as a Deterministic Finite Automaton (DFA), writt
 - **Python 3.13 or newer.** Tested on Python 3.14.7 (Windows 11) and Python 3.13 (Linux). Check with `py --version` on Windows or `python3 --version` on macOS/Linux.
 - **Git**, to clone the repository.
 - No third-party packages. Everything uses the Python standard library.
+- Optional, only to rebuild the figure and the report: Graphviz (`dot`) and a LaTeX distribution with `pdflatex`.
 
 > On Windows the commands below use `py`. On macOS and Linux, replace `py` with `python3`.
 
@@ -81,13 +82,13 @@ For one card purchase, type `1` (buy tickets), `1` (first movie), `A1, A2` (seat
 
 ## 5. Reproduce the report's tables
 
-Run all tests (22 DFA cases from `tests/cases.txt`, then 26 unit and integration tests):
+Run all tests (29 DFA strings from `tests/cases.txt`, then 26 unit and integration tests):
 
 ```
 py tests/run_tests.py
 ```
 
-The last line should read `ALL TESTS PASSED`.
+The last line should read `ALL TESTS PASSED`, and the line above the test count should read `Cells of δ exercised: 48/48`.
 
 Regenerate everything in `results/`:
 
@@ -95,10 +96,15 @@ Regenerate everything in `results/`:
 py tests/run_scenarios.py
 ```
 
-This plays seven scripted customers through the real kiosk and saves each screen to `results/scenarios/`. It then reruns the tests and saves their output to `results/test_results.txt`. Random declines are replaced by fixed values (0.1 = declined, 0.9 = approved), so every run produces the same files. Running `git diff results/` afterwards should show no changes except the test timing line.
+This plays seven scripted customers through the real kiosk and saves each screen to `results/scenarios/`, then reruns the tests, the minimization, and the mutation test and saves their output. Random declines are replaced by fixed values (0.1 = declined, 0.9 = approved), so every run produces the same files. Running `git diff results/` afterwards should show no changes except the test timing line.
 
-| Report table | Reproduced from |
+| Report table or figure | Reproduced from |
 |---|---|
-| Transition table (δ) | `model/transitions.csv` |
-| Test results | `results/test_results.txt` (from `py tests/run_tests.py`) |
-| Example runs | `results/scenarios/01_card_purchase.txt` … `07_invalid_inputs.txt` (from `py tests/run_scenarios.py`) |
+| Table II, transition function δ | `model/transitions.csv` (bold cells); `py tests/minimize.py` prints all 48 cells |
+| Fig. 1, state diagram | `py docs/make_diagram.py` (needs Graphviz) → `docs/state_diagram.pdf` |
+| Table III, table-filling run | `results/minimization.txt` (`py tests/minimize.py`) |
+| Table IV, test strings | `results/test_results.txt` (`py tests/run_tests.py`) |
+| Tables V and VI, kiosk sessions and malformed input | `results/scenarios/*.txt` (`py tests/run_scenarios.py`) |
+| Table VII, mutation test | `results/mutation.txt` (`py tests/mutate.py`) |
+
+The report itself is `docs/report.pdf`, built from `docs/report.tex` with the official IEEE class file `docs/IEEEtran.cls`: run `pdflatex report.tex` twice inside `docs/`.

@@ -1,0 +1,26 @@
+digraph KioskDFA {
+  rankdir=LR; nodesep=0.45; ranksep=0.7;
+  node [fontname="Times-Roman", fontsize=10.5, width=1.6, fixedsize=true];
+  edge [fontname="Times-Roman", fontsize=10, arrowsize=0.7];
+  start [shape=none, label="start", width=0.5];
+  q0 [shape=doublecircle, label=<<B>q0</B><BR/>Idle<BR/><FONT POINT-SIZE="9"><I>awaiting customer</I></FONT>>];
+  q1 [shape=circle, label=<<B>q1</B><BR/>Movie Selected<BR/><FONT POINT-SIZE="9"><I>awaiting seats</I></FONT>>];
+  q2 [shape=circle, label=<<B>q2</B><BR/>Seats Chosen<BR/><FONT POINT-SIZE="9"><I>awaiting payment</I></FONT>>];
+  q3 [shape=circle, label=<<B>q3</B><BR/>Payment Processed<BR/><FONT POINT-SIZE="9"><I>printing ticket</I></FONT>>];
+  q4 [shape=doublecircle, label=<<B>q4</B><BR/>Ticket Dispensed<BR/><FONT POINT-SIZE="9"><I>sale finished</I></FONT>>];
+  q5 [shape=circle, label=<<B>q5</B><BR/>Error Detected<BR/><FONT POINT-SIZE="9"><I>showing recovery</I></FONT>>];
+  start -> q0;
+  q0 -> q1 [label="ms"];
+  q0 -> q0 [label="sc, pm, su, pf,\ner, td, tc" headport=n, tailport=n];
+  q1 -> q1 [label="ms, pm, su, pf,\ner, td, tc" headport=n, tailport=n];
+  q1 -> q2 [label="sc"];
+  q2 -> q2 [label="ms, sc, er, td,\ntc" headport=n, tailport=n];
+  q2 -> q3 [label="pm"];
+  q2 -> q5 [label="su, pf"];
+  q3 -> q3 [label="ms, sc, pm, su,\npf, er, tc" headport=n, tailport=n];
+  q3 -> q4 [label="td"];
+  q4 -> q4 [label="ms, sc, pm, su,\npf, er, td" headport=n, tailport=n];
+  q4 -> q0 [label="tc"];
+  q5 -> q5 [label="ms, sc, pm, su,\npf, td, tc" headport=n, tailport=n];
+  q5 -> q2 [label="er"];
+}

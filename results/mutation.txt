@@ -1,0 +1,33 @@
+$ py tests/mutate.py
+listed    cells: 40 mutants, 40 detected
+self-loop cells: 200 mutants, 174 detected
+total:           240 mutants, 214 detected (89.2%)
+
+Surviving mutants (26): a later symbol in every string that
+uses the changed cell leads back to the expected final state.
+  delta(Idle, seats_chosen) = Seats_Chosen
+  delta(Idle, seats_chosen) = Payment_Processed
+  delta(Idle, seats_chosen) = Ticket_Dispensed
+  delta(Idle, payment_made) = Payment_Processed
+  delta(Idle, payment_made) = Ticket_Dispensed
+  delta(Idle, seats_unavailable) = Payment_Processed
+  delta(Idle, seats_unavailable) = Ticket_Dispensed
+  delta(Idle, payment_failed) = Payment_Processed
+  delta(Idle, payment_failed) = Ticket_Dispensed
+  delta(Idle, error_resolved) = Payment_Processed
+  delta(Idle, error_resolved) = Ticket_Dispensed
+  delta(Idle, ticket_dispensed) = Ticket_Dispensed
+  delta(Seats_Chosen, movie_selected) = Movie_Selected
+  delta(Seats_Chosen, movie_selected) = Error_Detected
+  delta(Payment_Processed, movie_selected) = Movie_Selected
+  delta(Payment_Processed, movie_selected) = Seats_Chosen
+  delta(Payment_Processed, seats_chosen) = Seats_Chosen
+  delta(Ticket_Dispensed, movie_selected) = Movie_Selected
+  delta(Ticket_Dispensed, movie_selected) = Seats_Chosen
+  delta(Ticket_Dispensed, movie_selected) = Payment_Processed
+  delta(Ticket_Dispensed, seats_chosen) = Seats_Chosen
+  delta(Ticket_Dispensed, seats_chosen) = Payment_Processed
+  delta(Ticket_Dispensed, payment_made) = Payment_Processed
+  delta(Ticket_Dispensed, seats_unavailable) = Payment_Processed
+  delta(Ticket_Dispensed, error_resolved) = Payment_Processed
+  delta(Error_Detected, seats_unavailable) = Seats_Chosen

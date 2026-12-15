@@ -1,30 +1,154 @@
 $ py tests/run_tests.py
-Part 1: DFA cases from cases.txt
+Part 1: DFA cases from tests/cases.txt
 ----------------------------------------------------------------------
-PASS  line 12: ε  ->  Idle, accept
-PASS  line 13: movie_selected  ->  Movie_Selected, reject
-PASS  line 14: movie_selected seats_chosen  ->  Seats_Chosen, reject
-PASS  line 15: movie_selected seats_chosen payment_made  ->  Payment_Processed, reject
-PASS  line 16: movie_selected seats_chosen payment_made ticket_dispensed  ->  Ticket_Dispensed, accept
-PASS  line 17: movie_selected seats_chosen payment_made ticket_dispensed transaction_complete  ->  Idle, accept
-PASS  line 20: movie_selected seats_chosen payment_made ticket_dispensed transaction_complete movie_selected seats_chosen payment_made ticket_dispensed transaction_complete  ->  Idle, accept
-PASS  line 23: movie_selected seats_chosen seats_unavailable  ->  Error_Detected, reject
-PASS  line 24: movie_selected seats_chosen payment_failed  ->  Error_Detected, reject
-PASS  line 25: movie_selected seats_chosen seats_unavailable error_resolved  ->  Seats_Chosen, reject
-PASS  line 26: movie_selected seats_chosen payment_failed error_resolved payment_made ticket_dispensed transaction_complete  ->  Idle, accept
-PASS  line 27: movie_selected seats_chosen seats_unavailable error_resolved seats_chosen payment_made ticket_dispensed  ->  Ticket_Dispensed, accept
-PASS  line 28: movie_selected seats_chosen payment_failed error_resolved payment_failed error_resolved payment_made ticket_dispensed transaction_complete  ->  Idle, accept
-PASS  line 31: payment_made  ->  Idle, accept
-PASS  line 32: ticket_dispensed transaction_complete  ->  Idle, accept
-PASS  line 33: movie_selected movie_selected  ->  Movie_Selected, reject
-PASS  line 34: movie_selected payment_made  ->  Movie_Selected, reject
-PASS  line 35: movie_selected seats_chosen seats_chosen  ->  Seats_Chosen, reject
-PASS  line 36: movie_selected seats_chosen payment_failed payment_made  ->  Error_Detected, reject
-PASS  line 37: movie_selected seats_chosen payment_made payment_failed  ->  Payment_Processed, reject
-PASS  line 40: cancel  ->  -, error
-PASS  line 41: movie_selected refund  ->  -, error
+#1  input:    ε
+     expected: Idle, accept
+     actual:   Idle, accept
+     pass:     PASS
+     tests:    Empty string; ε is in L(M) because q0 is in F
+#2  input:    movie_selected
+     expected: Movie_Selected, reject
+     actual:   Movie_Selected, reject
+     pass:     PASS
+     tests:    One-symbol string; shortest rejected string
+#3  input:    transaction_complete
+     expected: Idle, accept
+     actual:   Idle, accept
+     pass:     PASS
+     tests:    One-symbol self-loop on q0; shortest non-empty accepted string
+#4  input:    movie_selected seats_chosen
+     expected: Seats_Chosen, reject
+     actual:   Seats_Chosen, reject
+     pass:     PASS
+     tests:    Seats chosen, no payment yet
+#5  input:    movie_selected seats_chosen payment_made
+     expected: Payment_Processed, reject
+     actual:   Payment_Processed, reject
+     pass:     PASS
+     tests:    Paid, ticket not dispensed
+#6  input:    movie_selected seats_chosen payment_made ticket_dispensed
+     expected: Ticket_Dispensed, accept
+     actual:   Ticket_Dispensed, accept
+     pass:     PASS
+     tests:    Shortest string ending in Ticket_Dispensed
+#7  input:    movie_selected seats_chosen payment_made ticket_dispensed transaction_complete
+     expected: Idle, accept
+     actual:   Idle, accept
+     pass:     PASS
+     tests:    One complete purchase
+#8  input:    movie_selected seats_chosen payment_made ticket_dispensed transaction_complete movie_selected seats_chosen payment_made ticket_dispensed transaction_complete
+     expected: Idle, accept
+     actual:   Idle, accept
+     pass:     PASS
+     tests:    Two purchases back to back
+#9  input:    movie_selected seats_chosen seats_unavailable
+     expected: Error_Detected, reject
+     actual:   Error_Detected, reject
+     pass:     PASS
+     tests:    Error edge: seat already taken
+#10  input:    movie_selected seats_chosen payment_failed
+     expected: Error_Detected, reject
+     actual:   Error_Detected, reject
+     pass:     PASS
+     tests:    Error edge: payment declined or short
+#11  input:    movie_selected seats_chosen seats_unavailable error_resolved
+     expected: Seats_Chosen, reject
+     actual:   Seats_Chosen, reject
+     pass:     PASS
+     tests:    Recovery edge after a seat error
+#12  input:    movie_selected seats_chosen payment_failed error_resolved payment_made ticket_dispensed transaction_complete
+     expected: Idle, accept
+     actual:   Idle, accept
+     pass:     PASS
+     tests:    Payment fails, retry succeeds
+#13  input:    movie_selected seats_chosen seats_unavailable error_resolved seats_chosen payment_made ticket_dispensed
+     expected: Ticket_Dispensed, accept
+     actual:   Ticket_Dispensed, accept
+     pass:     PASS
+     tests:    Seat error, new seats (self-loop), purchase
+#14  input:    movie_selected seats_chosen payment_failed error_resolved payment_failed error_resolved payment_made ticket_dispensed transaction_complete
+     expected: Idle, accept
+     actual:   Idle, accept
+     pass:     PASS
+     tests:    Two payment failures in a row
+#15  input:    movie_selected seats_chosen seats_unavailable error_resolved payment_failed error_resolved payment_made ticket_dispensed transaction_complete
+     expected: Idle, accept
+     actual:   Idle, accept
+     pass:     PASS
+     tests:    Seat error then payment error
+#16  input:    movie_selected seats_chosen payment_failed payment_made ticket_dispensed transaction_complete
+     expected: Error_Detected, reject
+     actual:   Error_Detected, reject
+     pass:     PASS
+     tests:    Case 12 without error_resolved: payment ignored in error state
+#17  input:    movie_selected seats_chosen payment_made transaction_complete
+     expected: Payment_Processed, reject
+     actual:   Payment_Processed, reject
+     pass:     PASS
+     tests:    Case 7 without ticket_dispensed
+#18  input:    movie_selected payment_made ticket_dispensed transaction_complete
+     expected: Movie_Selected, reject
+     actual:   Movie_Selected, reject
+     pass:     PASS
+     tests:    Case 7 without seats_chosen
+#19  input:    seats_chosen payment_made ticket_dispensed transaction_complete
+     expected: Idle, accept
+     actual:   Idle, accept
+     pass:     PASS
+     tests:    Case 7 without movie_selected: all self-loops on q0
+#20  input:    movie_selected seats_chosen payment_made seats_unavailable
+     expected: Payment_Processed, reject
+     actual:   Payment_Processed, reject
+     pass:     PASS
+     tests:    Seat error after payment is ignored
+#21  input:    movie_selected seats_chosen payment_made ticket_dispensed payment_failed
+     expected: Ticket_Dispensed, accept
+     actual:   Ticket_Dispensed, accept
+     pass:     PASS
+     tests:    Payment failure after dispensing is ignored
+#22  input:    seats_chosen payment_made seats_unavailable payment_failed error_resolved ticket_dispensed transaction_complete
+     expected: Idle, accept
+     actual:   Idle, accept
+     pass:     PASS
+     tests:    All 7 self-loops on Idle
+#23  input:    movie_selected movie_selected payment_made seats_unavailable payment_failed error_resolved ticket_dispensed transaction_complete
+     expected: Movie_Selected, reject
+     actual:   Movie_Selected, reject
+     pass:     PASS
+     tests:    All 7 self-loops on Movie_Selected
+#24  input:    movie_selected seats_chosen movie_selected seats_chosen error_resolved ticket_dispensed transaction_complete
+     expected: Seats_Chosen, reject
+     actual:   Seats_Chosen, reject
+     pass:     PASS
+     tests:    All 5 self-loops on Seats_Chosen
+#25  input:    movie_selected seats_chosen payment_made movie_selected seats_chosen payment_made seats_unavailable payment_failed error_resolved transaction_complete
+     expected: Payment_Processed, reject
+     actual:   Payment_Processed, reject
+     pass:     PASS
+     tests:    All 7 self-loops on Payment_Processed
+#26  input:    movie_selected seats_chosen payment_made ticket_dispensed movie_selected seats_chosen payment_made seats_unavailable payment_failed error_resolved ticket_dispensed
+     expected: Ticket_Dispensed, accept
+     actual:   Ticket_Dispensed, accept
+     pass:     PASS
+     tests:    All 7 self-loops on Ticket_Dispensed
+#27  input:    movie_selected seats_chosen seats_unavailable movie_selected seats_chosen payment_made seats_unavailable payment_failed ticket_dispensed transaction_complete
+     expected: Error_Detected, reject
+     actual:   Error_Detected, reject
+     pass:     PASS
+     tests:    All 7 self-loops on Error_Detected
+#28  input:    cancel
+     expected: -, error
+     actual:   -, error
+     pass:     PASS
+     tests:    Symbol not in Σ is refused
+#29  input:    movie_selected refund
+     expected: -, error
+     actual:   -, error
+     pass:     PASS
+     tests:    Valid prefix, then a symbol not in Σ
 ----------------------------------------------------------------------
-22/22 cases passed
+Cells of δ exercised: 48/48 (8/8 listed transitions, 40/40 self-loops)
+29/29 cases passed
 
 Part 2: unit and integration tests (tests/test_kiosk.py)
 ----------------------------------------------------------------------
